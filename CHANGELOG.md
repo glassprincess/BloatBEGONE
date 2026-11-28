@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.1 — 2026-11-28
+
+- Read package dependencies once per inventory query instead of repeating the full scan for each package.
+- Added a regression check for single-pass indexing and retention of all dependent apps.
+
 ## 1.0.0 — 2026-11-28
 
 - Normal: 10 optional Windows apps and 4 advertising preferences.

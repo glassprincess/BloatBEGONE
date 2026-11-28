@@ -72,6 +72,19 @@ function Get-BBSelection {
     $catalog|Where-Object {$_.Group -eq 'Normal' -or $_.Id -in $ids}
 }
 
+function Get-BBDependencyIndex {
+    param([object[]]$Packages)
+    $index=@{}
+    foreach($pkg in $Packages){
+        foreach($dependency in @($pkg.Dependencies)){
+            if($null -eq $dependency){continue}
+            $full=[string]$dependency.PackageFullName
+            if(-not $index.ContainsKey($full)){$index[$full]=New-Object 'Collections.Generic.List[string]'}
+            if(-not $index[$full].Contains([string]$pkg.Name)){$index[$full].Add([string]$pkg.Name)}
+        }
+    }
+    return $index
+}
 function Invoke-BBAppx {
     param([ValidateSet('Query','Remove')][string]$Action='Query',[string]$Name='')
     if($Action -eq 'Remove' -and $Name -notin @(Get-BBCatalog|Where-Object Kind -eq Appx|ForEach-Object Name)){throw 'App is not in the removal catalog.'}
@@ -82,23 +95,25 @@ function Invoke-BBAppx {
 $ErrorActionPreference='Stop'
 $ProgressPreference='SilentlyContinue'
 try {
+    function Get-BBDependencyIndex { __INDEX_BODY__ }
     $p=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('__DATA__'))|ConvertFrom-Json
     if([Security.Principal.WindowsIdentity]::GetCurrent().User.Value -cne $p.Sid){throw 'Appx account changed.'}
     Import-Module Appx -ErrorAction Stop
     $all=@(Get-AppxPackage -PackageTypeFilter Main,Bundle -ErrorAction Stop)
+    $dependents=Get-BBDependencyIndex $all
     if($p.Action -eq 'Remove'){
         $targets=@($all|Where-Object Name -eq $p.Name)
         $bundles=@($targets|Where-Object IsBundle)
         if($bundles.Count){$targets=$bundles}
         foreach($pkg in $targets){
-            $required=@($all|Where-Object {$_.Name -ne $pkg.Name -and $pkg.PackageFullName -in @($_.Dependencies.PackageFullName)})
+            $required=@(if($dependents.ContainsKey($pkg.PackageFullName)){$dependents[$pkg.PackageFullName]|Where-Object {$_ -ne $pkg.Name}})
             if($pkg.IsFramework -or $pkg.NonRemovable -or $pkg.IsResourcePackage -or $required.Count -gt 0 -or [string]$pkg.SignatureKind -notin @('Store','System')){throw 'Protected app or dependency; removal refused.'}
             Remove-AppxPackage -Package $pkg.PackageFullName -ErrorAction Stop
         }
         $result=@()
     } else {
         $result=@(foreach($pkg in $all){
-            $required=@($all|Where-Object {$_.Name -ne $pkg.Name -and $pkg.PackageFullName -in @($_.Dependencies.PackageFullName)}|ForEach-Object Name|Select-Object -Unique)
+            $required=@(if($dependents.ContainsKey($pkg.PackageFullName)){$dependents[$pkg.PackageFullName]|Where-Object {$_ -ne $pkg.Name}})
             [pscustomobject]@{Name=$pkg.Name;PackageFullName=$pkg.PackageFullName;Version=[string]$pkg.Version;IsFramework=[bool]$pkg.IsFramework;NonRemovable=[bool]$pkg.NonRemovable;IsResourcePackage=[bool]$pkg.IsResourcePackage;SignatureKind=[string]$pkg.SignatureKind;RequiredBy=$required}
         })
     }
@@ -107,6 +122,7 @@ try {
     exit 0
 } catch { [Console]::Error.WriteLine($_.Exception.Message); exit 1 }
 '@
+    $code=$code.Replace('__INDEX_BODY__',${function:Get-BBDependencyIndex}.ToString())
     $encoded=[Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($code.Replace('__DATA__',$data)))
     $exe=Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
     $lines=@(& $exe -NoProfile -ExecutionPolicy Bypass -EncodedCommand $encoded)
@@ -176,7 +192,7 @@ function Read-BBBackup {
 }
 function New-BBBackup {
     param([string]$UserSid,[string]$MachineId)
-    [pscustomobject]@{Schema=1;Project='BloatBEGONE';Version='1.0.0';CreatedUtc=[DateTime]::UtcNow.ToString('o');UserSid=$UserSid;MachineId=$MachineId;Entries=@()}
+    [pscustomobject]@{Schema=1;Project='BloatBEGONE';Version='1.0.1';CreatedUtc=[DateTime]::UtcNow.ToString('o');UserSid=$UserSid;MachineId=$MachineId;Entries=@()}
 }
 function Invoke-BBEngine {
     param([object[]]$Operations,[ValidateSet('Apply','Audit','Restore')][string]$Mode,[string]$StatePath,[string]$UserSid,[string]$MachineId,[switch]$Preview)

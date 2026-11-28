@@ -20,7 +20,7 @@ try{
     $confirmOptions.Confirm=$false
     $null=Start-BBPayload $path $confirmOptions
     Assert ([IO.File]::ReadAllText($confirmOptions.StatePath) -eq 'None') 'Explicit Confirm false reaches child.'
-    function Receive-BBPayload {param($Uri,$Path);Assert ($Uri -like 'https://raw.githubusercontent.com/glassprincess/BloatBEGONE/v1.0.0/*') 'Pinned release URL.';[IO.File]::WriteAllText($Path,$script:payload)}
+    function Receive-BBPayload {param($Uri,$Path);Assert ($Uri -like 'https://raw.githubusercontent.com/glassprincess/BloatBEGONE/v1.0.1/*') 'Pinned release URL.';[IO.File]::WriteAllText($Path,$script:payload)}
     $script:launched=0
     function Start-BBPayload {param($Path,$Options);$script:launched++;return 7}
     Assert ((Invoke-BBLoader -ExpectedHash $hash -Options $options -TempRoot $root) -eq 7) 'Verified download executes and returns child status.'

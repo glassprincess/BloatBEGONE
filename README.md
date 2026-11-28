@@ -7,7 +7,7 @@ PowerShell-скрипт для удаления необязательных п�
 Открой **64-битный PowerShell** и выполни:
 
 ```powershell
-irm https://raw.githubusercontent.com/glassprincess/BloatBEGONE/v1.0.0/Get-BloatBEGONE.ps1 | iex
+irm https://raw.githubusercontent.com/glassprincess/BloatBEGONE/v1.0.1/Get-BloatBEGONE.ps1 | iex
 ```
 
 Загрузчик проверяет SHA-256 основного скрипта. Для меню автоматически запрашивается UAC. Если в UAC указать другой аккаунт, скрипт остановится, чтобы не затронуть его приложения.

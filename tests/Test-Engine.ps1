@@ -19,6 +19,15 @@ try{
     function Write-BBRegistry {param($Path,$Name,$State);$script:writes++;$script:registry[$Path+'|'+$Name]=$State}
     function Package($Name,[bool]$Protected=$false){[pscustomobject]@{Name=$Name;PackageFullName=$Name+'_1.0_x64__8wekyb3d8bbwe';Version='1.0';IsFramework=$Protected;NonRemovable=$false;IsResourcePackage=$false;SignatureKind='Store';RequiredBy=@()}}
     $catalog=@(Get-BBCatalog)
+    $script:dependencyReads=0
+    $fakePackages=@(foreach($name in @('first','second','third')){
+        $p=[pscustomobject]@{Name=$name}
+        $p|Add-Member ScriptProperty Dependencies {$script:dependencyReads++;@([pscustomobject]@{PackageFullName='shared-framework'})}
+        $p
+    })
+    $index=Get-BBDependencyIndex $fakePackages
+    Assert ($script:dependencyReads -eq 3 -and @($index['shared-framework']).Count -eq 3) 'Dependency indexing reads each package once and retains all consumers.'
+    Assert ((Get-BBDependencyIndex @()).Count -eq 0) 'Empty dependency inventory is supported.'
     Assert ($catalog.Count -gt 20) 'Catalog must include normal and optional apps/preferences.'
     Assert (@($catalog.Id|Select-Object -Unique).Count -eq $catalog.Count) 'Catalog IDs are unique.'
     $apps=@($catalog|Where-Object Kind -eq Appx)
