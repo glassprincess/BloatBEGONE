@@ -192,7 +192,7 @@ function Read-BBBackup {
 }
 function New-BBBackup {
     param([string]$UserSid,[string]$MachineId)
-    [pscustomobject]@{Schema=1;Project='BloatBEGONE';Version='1.0.1';CreatedUtc=[DateTime]::UtcNow.ToString('o');UserSid=$UserSid;MachineId=$MachineId;Entries=@()}
+    [pscustomobject]@{Schema=1;Project='BloatBEGONE';Version='1.0.2';CreatedUtc=[DateTime]::UtcNow.ToString('o');UserSid=$UserSid;MachineId=$MachineId;Entries=@()}
 }
 function Invoke-BBEngine {
     param([object[]]$Operations,[ValidateSet('Apply','Audit','Restore')][string]$Mode,[string]$StatePath,[string]$UserSid,[string]$MachineId,[switch]$Preview)
@@ -325,6 +325,22 @@ function Select-BBAdvanced {
     }
     return [pscustomobject]@{AdvancedOptions=($selected -join ',')}
 }
+function Get-BBBanner {
+    param([int]$Columns=120)
+    $banner=@'
+ ▄▀▀█▄▄   ▄▀▀▀▀▄    ▄▀▀▀▀▄   ▄▀▀█▄   ▄▀▀▀█▀▀▄  ▄▀▀█▄▄   ▄▀▀█▄▄▄▄  ▄▀▀▀▀▄    ▄▀▀▀▀▄   ▄▀▀▄ ▀▄  ▄▀▀█▄▄▄▄
+▐ ▄▀   █ █    █    █      █ ▐ ▄▀ ▀▄ █    █  ▐ ▐ ▄▀   █ ▐  ▄▀   ▐ █         █      █ █  █ █ █ ▐  ▄▀   ▐
+  █▄▄▄▀  ▐    █    █      █   █▄▄▄█ ▐   █       █▄▄▄▀    █▄▄▄▄▄  █    ▀▄▄  █      █ ▐  █  ▀█   █▄▄▄▄▄
+  █   █      █     ▀▄    ▄▀  ▄▀   █    █        █   █    █    ▌  █     █ █ ▀▄    ▄▀   █   █    █    ▌
+ ▄▀▄▄▄▀    ▄▀▄▄▄▄▄▄▀ ▀▀▀▀   █   ▄▀   ▄▀        ▄▀▄▄▄▀   ▄▀▄▄▄▄   ▐▀▄▄▄▄▀ ▐   ▀▀▀▀   ▄▀   █    ▄▀▄▄▄▄
+█    ▐     █                ▐   ▐   █         █    ▐    █    ▐   ▐                  █    ▐    █    ▐
+▐          ▐                        ▐         ▐         ▐                           ▐         ▐
+'@
+    $width=($banner.Split("`n")|ForEach-Object Length|Measure-Object -Maximum).Maximum
+    if($Columns -lt $width){return 'BloatBEGONE'}
+    return $banner
+}
+
 function Start-BBMenu {
     param([string]$StatePath,[switch]$NoAnimation,[string]$ExpectedSid='')
     Assert-BBAccount $ExpectedSid
@@ -332,13 +348,9 @@ function Start-BBMenu {
     Show-BBIntro -NoAnimation:$NoAnimation
     while($true){
         Clear-Host
-        Write-Host @'
- ____  _             _   ____  _____ ____  ___  _   _ _____
-| __ )| | ___   __ _| |_| __ )| ____/ ___|/ _ \| \ | | ____|
-|  _ \| |/ _ \ / _` | __|  _ \|  _|| |  _| | | |  \| |  _|
-| |_) | | (_) | (_| | |_| |_) | |__| |_| | |_| | |\  | |___
-|____/|_|\___/ \__,_|\__|____/|_____\____|\___/|_| \_|_____|
-'@ -ForegroundColor White
+        $columns=80
+        try{$columns=[Console]::WindowWidth}catch{}
+        Write-Host (Get-BBBanner -Columns $columns) -ForegroundColor White
         Write-Host "`n  1  Start BloatBEGONE script`n  2  Check status`n  3  Create backup`n  4  Restore backup`n  0  Exit`n"
         $choice=Read-Host 'Select'
         if($choice -eq '0'){return 0}

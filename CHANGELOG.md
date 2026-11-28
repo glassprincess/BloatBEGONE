@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.2 — 2026-11-28
+
+- Replaced the menu heading with the supplied ASCII art. Narrow terminals show a compact heading.
+
 ## 1.0.1 — 2026-11-28
 
 - Read package dependencies once per inventory query instead of repeating the full scan for each package.
