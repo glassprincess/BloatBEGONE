@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0 (2026-12-12)
+
+- Added optional OneDrive sync-client uninstall for user and machine installations, signed setup validation, presence verification and manual reinstall guidance. Sync folders are preserved.
+- Added opt-in service, task, AI and cloud-feature settings moved from STOPtelemetry. Normal remains unchanged; migrated settings preserve types and support snapshot rollback.
+
+
 ## 1.0.2 — 2026-11-28
 
 - Replaced the menu heading with the supplied ASCII art. Narrow terminals show a compact heading.

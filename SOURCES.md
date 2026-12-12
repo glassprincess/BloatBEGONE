@@ -10,6 +10,13 @@
 - [Microsoft: Get-AppxPackage](https://learn.microsoft.com/en-us/powershell/module/appx/get-appxpackage) — инвентаризация установленных пакетов текущего аккаунта.
 - [Microsoft: Remove-AppxProvisionedPackage](https://learn.microsoft.com/en-us/powershell/module/dism/remove-appxprovisionedpackage) — отдельный механизм удаления провижининга для будущих пользователей. В первой версии BloatBEGONE не вызывается.
 - [Microsoft: Experience policies](https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-experience#allowwindowsconsumerfeatures) — различия поддержки consumer-политик по редакциям. Не выдаём неподдерживаемую политику за работающую на Home/Pro.
-- [Microsoft: OneDrive uninstall](https://support.microsoft.com/en-us/office/turn-off-disable-or-uninstall-onedrive-f32a17ce-3336-40fe-9c38-6efb09f944b0) — OneDrive имеет отдельный установщик, синхронизацию и облачные файлы. Его удаление не входит в Appx-каталог.
+- [Microsoft: OneDrive uninstall](https://support.microsoft.com/en-us/office/turn-off-disable-or-uninstall-onedrive-f32a17ce-3336-40fe-9c38-6efb09f944b0) - удаление клиента отдельно от облачных файлов.
+- [Microsoft: пользовательская и системная установка OneDrive](https://learn.microsoft.com/en-us/sharepoint/per-machine-installation) - расположение клиента и область действия `/allusers`.
+- [Microsoft: установка Office в образ AVD](https://learn.microsoft.com/en-us/azure/virtual-desktop/install-office-on-wvd-master-image) - штатный вызов `OneDriveSetup.exe /uninstall`.
+- [Microsoft: Files On-Demand](https://learn.microsoft.com/en-us/onedrive/files-on-demand-windows) - online-only файл не содержит локально загруженного содержимого. Удаление клиента не является скачиванием или резервным копированием этих файлов.
 
 Бэкап, проверка конфликта и UAC/консольные функции основаны на [STOPtelemetry](https://github.com/glassprincess/STOPtelemetry). Лицензия MIT сохранена. Текущий список не даёт оценки процента удаления bloatware или прироста производительности: такие цифры требуют измерений на конкретной системе.
+
+## Локальное разделение проектов
+
+Отключение функций перенесено из STOPtelemetry в Advanced. Назначение, последствия и источники перечислены в [MIGRATED.md](MIGRATED.md). Сервисы диагностики DPS/WDI и MDM не обозначаются как телеметрия.

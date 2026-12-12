@@ -9,8 +9,8 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $script:BBRepository = 'glassprincess/BloatBEGONE'
-$script:BBVersion = 'v1.0.2'
-$script:BBExpectedHash = 'DC8C8444E2FDAAAE87CEEB630A83D3054D7C4695A5E6BA201C621346A1569295'
+$script:BBVersion = 'v1.1.0'
+$script:BBExpectedHash = 'D9551C04DAA84160DF495A3EC0953FEAC5AE05616AD5BDBA47F16609B2D93B7E'
 
 function Test-BBPayloadHash {
     param([string]$Path, [string]$ExpectedHash)

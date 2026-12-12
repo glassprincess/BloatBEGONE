@@ -29,7 +29,9 @@ try{
     $frames=@(Get-BBIntroFrames)
     Assert ($frames.Count -ge 60) 'Eye retains smooth animation.'
     function Get-BBPackages {@()}
+    function Get-BBOneDriveInstallations {@()}
+    function Read-BBChoice {'Escape'}
     $selected=Select-BBAdvanced
-    Assert ($null -ne $selected -and $selected.AdvancedOptions -eq '') 'No installed Advanced apps is a valid empty selection.'
+    Assert ($null -eq $selected) 'Escape cancels optional system features even when no Advanced apps are installed.'
     Write-Host 'PASS: UAC choice/transport/cancel, same-account guard, animation and empty Advanced menu.'
 }finally{[IO.Directory]::Delete($root,$true)}

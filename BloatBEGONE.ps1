@@ -1,7 +1,7 @@
 ﻿#Requires -Version 5.1
 <#
 .SYNOPSIS
-Removes selected optional Windows apps for the current account.
+Removes optional Windows apps and configures selected optional system features.
 .DESCRIPTION
 Settings and app inventory are saved before changes. Snapshots do not contain
 app packages or user data. Restore reports apps that need reinstalling.
@@ -18,7 +18,7 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
 
-function Get-BBCatalog {
+function Get-BBBaseCatalog {
     $rows=@'
 Normal|Microsoft.BingNews|News
 Normal|Microsoft.BingFinance|Finance (legacy)
@@ -64,12 +64,135 @@ Advanced|Microsoft.549981C3F5F10|Cortana (legacy)
     [pscustomobject]@{Id='preference.ShowSyncProviderNotifications';Kind='Registry';Name='ShowSyncProviderNotifications';Label='Explorer provider suggestions';Group='Normal';Path='HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'}
 }
 
+function Get-BBMigratedCatalog {
+    $json=@'
+[
+  {"Id": "service.SysMain", "Kind": "Service", "Name": "SysMain", "Path": "", "Value": null, "Remove": false, "Group": "Advanced", "Feature": "service.SysMain", "FeatureTitle": "Disable SysMain preloading", "Consequence": "Changes app preloading/cache behavior; no guaranteed speedup.", "Label": "SysMain"},
+  {"Id": "service.dmwappushservice", "Kind": "Service", "Name": "dmwappushservice", "Path": "", "Value": null, "Remove": false, "Group": "Advanced", "Feature": "service.dmwappushservice", "FeatureTitle": "Disable MDM push routing", "Consequence": "May break device management and management messages.", "Label": "dmwappushservice"},
+  {"Id": "service.WdiServiceHost", "Kind": "Service", "Name": "WdiServiceHost", "Path": "", "Value": null, "Remove": false, "Group": "Advanced", "Feature": "service.WdiServiceHost", "FeatureTitle": "Disable Diagnostic Service Host", "Consequence": "Disables supported local troubleshooting tasks.", "Label": "WdiServiceHost"},
+  {"Id": "service.WdiSystemHost", "Kind": "Service", "Name": "WdiSystemHost", "Path": "", "Value": null, "Remove": false, "Group": "Advanced", "Feature": "service.WdiSystemHost", "FeatureTitle": "Disable Diagnostic System Host", "Consequence": "Disables supported local system diagnostics.", "Label": "WdiSystemHost"},
+  {"Id": "service.DPS", "Kind": "Service", "Name": "DPS", "Path": "", "Value": null, "Remove": false, "Group": "Advanced", "Feature": "service.DPS", "FeatureTitle": "Disable Diagnostic Policy Service", "Consequence": "Disables Windows problem detection and troubleshooting.", "Label": "DPS"},
+  {"Id": "service.RemoteRegistry", "Kind": "Service", "Name": "RemoteRegistry", "Path": "", "Value": null, "Remove": false, "Group": "Advanced", "Feature": "service.RemoteRegistry", "FeatureTitle": "Disable Remote Registry", "Consequence": "Remote administration tools may stop working.", "Label": "RemoteRegistry"},
+  {"Id": "service.Fax", "Kind": "Service", "Name": "Fax", "Path": "", "Value": null, "Remove": false, "Group": "Advanced", "Feature": "service.Fax", "FeatureTitle": "Disable Fax", "Consequence": "Fax sending and receiving becomes unavailable.", "Label": "Fax"},
+  {"Id": "service.SCPolicySvc", "Kind": "Service", "Name": "SCPolicySvc", "Path": "", "Value": null, "Remove": false, "Group": "Advanced", "Feature": "service.SCPolicySvc", "FeatureTitle": "Disable Smart Card Removal Policy", "Consequence": "Changes security behavior when a smart card is removed.", "Label": "SCPolicySvc"},
+  {"Id": "service.ScDeviceEnum", "Kind": "Service", "Name": "ScDeviceEnum", "Path": "", "Value": null, "Remove": false, "Group": "Advanced", "Feature": "service.ScDeviceEnum", "FeatureTitle": "Disable Smart Card Device Enumeration", "Consequence": "Smart-card device discovery may stop working.", "Label": "ScDeviceEnum"},
+  {"Id": "service.SCardSvr", "Kind": "Service", "Name": "SCardSvr", "Path": "", "Value": null, "Remove": false, "Group": "Advanced", "Feature": "service.SCardSvr", "FeatureTitle": "Disable Smart Card", "Consequence": "Smart-card login, certificates and signing may stop working.", "Label": "SCardSvr"},
+  {"Id": "service.TabletInputService", "Kind": "Service", "Name": "TabletInputService", "Path": "", "Value": null, "Remove": false, "Group": "Advanced", "Feature": "service.TabletInputService", "FeatureTitle": "Disable Legacy touch keyboard and handwriting", "Consequence": "Touch keyboard and handwriting may stop working.", "Label": "TabletInputService"},
+  {"Id": "service.MapsBroker", "Kind": "Service", "Name": "MapsBroker", "Path": "", "Value": null, "Remove": false, "Group": "Advanced", "Feature": "service.MapsBroker", "FeatureTitle": "Disable Downloaded Maps Manager", "Consequence": "Offline map management may stop working.", "Label": "MapsBroker"},
+  {"Id": "service.lfsvc", "Kind": "Service", "Name": "lfsvc", "Path": "", "Value": null, "Remove": false, "Group": "Advanced", "Feature": "service.lfsvc", "FeatureTitle": "Disable Geolocation", "Consequence": "Location-dependent apps may stop working correctly.", "Label": "lfsvc"},
+  {"Id": "service.RetailDemo", "Kind": "Service", "Name": "RetailDemo", "Path": "", "Value": null, "Remove": false, "Group": "Advanced", "Feature": "service.RetailDemo", "FeatureTitle": "Disable Retail Demo", "Consequence": "Disables retail demonstration mode.", "Label": "RetailDemo"},
+  {"Id": "service.wisvc", "Kind": "Service", "Name": "wisvc", "Path": "", "Value": null, "Remove": false, "Group": "Advanced", "Feature": "service.wisvc", "FeatureTitle": "Disable Windows Insider", "Consequence": "Insider enrollment and preview management may stop working.", "Label": "wisvc"},
+  {"Id": "service.XblAuthManager", "Kind": "Service", "Name": "XblAuthManager", "Path": "", "Value": null, "Remove": false, "Group": "Advanced", "Feature": "service.XblAuthManager", "FeatureTitle": "Disable Xbox Live authentication", "Consequence": "Xbox sign-in and dependent games may fail.", "Label": "XblAuthManager"},
+  {"Id": "service.XblGameSave", "Kind": "Service", "Name": "XblGameSave", "Path": "", "Value": null, "Remove": false, "Group": "Advanced", "Feature": "service.XblGameSave", "FeatureTitle": "Disable Xbox Live cloud saves", "Consequence": "Game-save synchronization may fail.", "Label": "XblGameSave"},
+  {"Id": "service.XboxNetApiSvc", "Kind": "Service", "Name": "XboxNetApiSvc", "Path": "", "Value": null, "Remove": false, "Group": "Advanced", "Feature": "service.XboxNetApiSvc", "FeatureTitle": "Disable Xbox Live networking", "Consequence": "Xbox multiplayer and network features may fail.", "Label": "XboxNetApiSvc"},
+  {"Id": "service.DmEnrollmentSvc", "Kind": "Service", "Name": "DmEnrollmentSvc", "Path": "", "Value": null, "Remove": false, "Group": "Advanced", "Feature": "service.DmEnrollmentSvc", "FeatureTitle": "Disable MDM enrollment", "Consequence": "May prevent work/school device enrollment.", "Label": "DmEnrollmentSvc"},
+  {"Id": "task.Application Experience\\StartupAppTask", "Kind": "Task", "Name": "StartupAppTask", "Path": "\\Microsoft\\Windows\\Application Experience\\StartupAppTask", "Value": null, "Remove": false, "Group": "Advanced", "Feature": "tweak.StartupApps", "FeatureTitle": "Disable startup-app compatibility task", "Consequence": "Disables StartupAppTask compatibility/startup processing.", "Label": "StartupAppTask"},
+  {"Id": "registry.HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\System\\PublishUserActivities", "Kind": "Registry", "Path": "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\System", "Name": "PublishUserActivities", "Value": 0, "Remove": false, "Group": "Advanced", "Feature": "tweak.ActivityHistory", "FeatureTitle": "Disable activity history publishing and sync", "Consequence": "Activity history and cross-device continuation may stop working.", "Label": "PublishUserActivities"},
+  {"Id": "registry.HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\System\\UploadUserActivities", "Kind": "Registry", "Path": "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\System", "Name": "UploadUserActivities", "Value": 0, "Remove": false, "Group": "Advanced", "Feature": "tweak.ActivityHistory", "FeatureTitle": "Disable activity history publishing and sync", "Consequence": "Activity history and cross-device continuation may stop working.", "Label": "UploadUserActivities"},
+  {"Id": "registry.HKLM\\SOFTWARE\\Policies\\BraveSoftware\\Brave\\BraveAIChatEnabled", "Kind": "Registry", "Path": "HKLM\\SOFTWARE\\Policies\\BraveSoftware\\Brave", "Name": "BraveAIChatEnabled", "Value": 0, "Remove": false, "Group": "Advanced", "Feature": "tweak.BraveAI", "FeatureTitle": "Disable Brave AI chat", "Consequence": "Disables optional features, including local AI where supported. Confirm policy acceptance in the app.", "Label": "BraveAIChatEnabled"},
+  {"Id": "registry.HKLM\\SOFTWARE\\Policies\\Google\\Chrome\\GenAILocalFoundationalModelSettings", "Kind": "Registry", "Path": "HKLM\\SOFTWARE\\Policies\\Google\\Chrome", "Name": "GenAILocalFoundationalModelSettings", "Value": 1, "Remove": false, "Group": "Advanced", "Feature": "tweak.ChromeAI", "FeatureTitle": "Disable Chrome AI features", "Consequence": "Disables optional features, including local AI where supported. Confirm policy acceptance in the app.", "Label": "GenAILocalFoundationalModelSettings"},
+  {"Id": "registry.HKLM\\SOFTWARE\\Policies\\Google\\Chrome\\GeminiSettings", "Kind": "Registry", "Path": "HKLM\\SOFTWARE\\Policies\\Google\\Chrome", "Name": "GeminiSettings", "Value": 1, "Remove": false, "Group": "Advanced", "Feature": "tweak.ChromeAI", "FeatureTitle": "Disable Chrome AI features", "Consequence": "Disables optional features, including local AI where supported. Confirm policy acceptance in the app.", "Label": "GeminiSettings"},
+  {"Id": "registry.HKLM\\SOFTWARE\\Policies\\Google\\Chrome\\GeminiActOnWebSettings", "Kind": "Registry", "Path": "HKLM\\SOFTWARE\\Policies\\Google\\Chrome", "Name": "GeminiActOnWebSettings", "Value": 1, "Remove": false, "Group": "Advanced", "Feature": "tweak.ChromeAI", "FeatureTitle": "Disable Chrome AI features", "Consequence": "Disables optional features, including local AI where supported. Confirm policy acceptance in the app.", "Label": "GeminiActOnWebSettings"},
+  {"Id": "registry.HKLM\\SOFTWARE\\Policies\\Google\\Chrome\\AIModeSettings", "Kind": "Registry", "Path": "HKLM\\SOFTWARE\\Policies\\Google\\Chrome", "Name": "AIModeSettings", "Value": 1, "Remove": false, "Group": "Advanced", "Feature": "tweak.ChromeAI", "FeatureTitle": "Disable Chrome AI features", "Consequence": "Disables optional features, including local AI where supported. Confirm policy acceptance in the app.", "Label": "AIModeSettings"},
+  {"Id": "registry.HKLM\\SOFTWARE\\Policies\\Google\\Chrome\\ThirdPartyAiChatSettings", "Kind": "Registry", "Path": "HKLM\\SOFTWARE\\Policies\\Google\\Chrome", "Name": "ThirdPartyAiChatSettings", "Value": 1, "Remove": false, "Group": "Advanced", "Feature": "tweak.ChromeAI", "FeatureTitle": "Disable Chrome AI features", "Consequence": "Disables optional features, including local AI where supported. Confirm policy acceptance in the app.", "Label": "ThirdPartyAiChatSettings"},
+  {"Id": "registry.HKLM\\SOFTWARE\\Policies\\Google\\Chrome\\ChromeSuggestionsSettings", "Kind": "Registry", "Path": "HKLM\\SOFTWARE\\Policies\\Google\\Chrome", "Name": "ChromeSuggestionsSettings", "Value": 1, "Remove": false, "Group": "Advanced", "Feature": "tweak.ChromeAI", "FeatureTitle": "Disable Chrome AI features", "Consequence": "Disables optional features, including local AI where supported. Confirm policy acceptance in the app.", "Label": "ChromeSuggestionsSettings"},
+  {"Id": "registry.HKLM\\SOFTWARE\\Policies\\Google\\Chrome\\HelpMeWriteSettings", "Kind": "Registry", "Path": "HKLM\\SOFTWARE\\Policies\\Google\\Chrome", "Name": "HelpMeWriteSettings", "Value": 2, "Remove": false, "Group": "Advanced", "Feature": "tweak.ChromeAI", "FeatureTitle": "Disable Chrome AI features", "Consequence": "Disables optional features, including local AI where supported. Confirm policy acceptance in the app.", "Label": "HelpMeWriteSettings"},
+  {"Id": "registry.HKLM\\SOFTWARE\\Policies\\Google\\Chrome\\CreateThemesSettings", "Kind": "Registry", "Path": "HKLM\\SOFTWARE\\Policies\\Google\\Chrome", "Name": "CreateThemesSettings", "Value": 2, "Remove": false, "Group": "Advanced", "Feature": "tweak.ChromeAI", "FeatureTitle": "Disable Chrome AI features", "Consequence": "Disables optional features, including local AI where supported. Confirm policy acceptance in the app.", "Label": "CreateThemesSettings"},
+  {"Id": "registry.HKLM\\SOFTWARE\\Policies\\Google\\Chrome\\TabOrganizerSettings", "Kind": "Registry", "Path": "HKLM\\SOFTWARE\\Policies\\Google\\Chrome", "Name": "TabOrganizerSettings", "Value": 2, "Remove": false, "Group": "Advanced", "Feature": "tweak.ChromeAI", "FeatureTitle": "Disable Chrome AI features", "Consequence": "Disables optional features, including local AI where supported. Confirm policy acceptance in the app.", "Label": "TabOrganizerSettings"},
+  {"Id": "registry.HKLM\\SOFTWARE\\Policies\\Google\\Chrome\\HistorySearchSettings", "Kind": "Registry", "Path": "HKLM\\SOFTWARE\\Policies\\Google\\Chrome", "Name": "HistorySearchSettings", "Value": 2, "Remove": false, "Group": "Advanced", "Feature": "tweak.ChromeAI", "FeatureTitle": "Disable Chrome AI features", "Consequence": "Disables optional features, including local AI where supported. Confirm policy acceptance in the app.", "Label": "HistorySearchSettings"},
+  {"Id": "registry.HKLM\\SOFTWARE\\Policies\\Google\\Chrome\\DevToolsGenAiSettings", "Kind": "Registry", "Path": "HKLM\\SOFTWARE\\Policies\\Google\\Chrome", "Name": "DevToolsGenAiSettings", "Value": 2, "Remove": false, "Group": "Advanced", "Feature": "tweak.ChromeAI", "FeatureTitle": "Disable Chrome AI features", "Consequence": "Disables optional features, including local AI where supported. Confirm policy acceptance in the app.", "Label": "DevToolsGenAiSettings"},
+  {"Id": "registry.HKLM\\SOFTWARE\\Policies\\Google\\Chrome\\TabCompareSettings", "Kind": "Registry", "Path": "HKLM\\SOFTWARE\\Policies\\Google\\Chrome", "Name": "TabCompareSettings", "Value": 2, "Remove": false, "Group": "Advanced", "Feature": "tweak.ChromeAI", "FeatureTitle": "Disable Chrome AI features", "Consequence": "Disables optional features, including local AI where supported. Confirm policy acceptance in the app.", "Label": "TabCompareSettings"},
+  {"Id": "registry.HKLM\\SOFTWARE\\Policies\\Google\\Chrome\\AutofillPredictionSettings", "Kind": "Registry", "Path": "HKLM\\SOFTWARE\\Policies\\Google\\Chrome", "Name": "AutofillPredictionSettings", "Value": 2, "Remove": false, "Group": "Advanced", "Feature": "tweak.ChromeAI", "FeatureTitle": "Disable Chrome AI features", "Consequence": "Disables optional features, including local AI where supported. Confirm policy acceptance in the app.", "Label": "AutofillPredictionSettings"},
+  {"Id": "registry.HKLM\\SOFTWARE\\Policies\\Google\\Chrome\\TryOnYouSettings", "Kind": "Registry", "Path": "HKLM\\SOFTWARE\\Policies\\Google\\Chrome", "Name": "TryOnYouSettings", "Value": 2, "Remove": false, "Group": "Advanced", "Feature": "tweak.ChromeAI", "FeatureTitle": "Disable Chrome AI features", "Consequence": "Disables optional features, including local AI where supported. Confirm policy acceptance in the app.", "Label": "TryOnYouSettings"},
+  {"Id": "registry.HKLM\\SOFTWARE\\Policies\\Mozilla\\Firefox\\GenerativeAI\\Enabled", "Kind": "Registry", "Path": "HKLM\\SOFTWARE\\Policies\\Mozilla\\Firefox\\GenerativeAI", "Name": "Enabled", "Value": 0, "Remove": false, "Group": "Advanced", "Feature": "tweak.FirefoxAI", "FeatureTitle": "Disable Firefox AI features", "Consequence": "Disables optional features, including local AI where supported. Confirm policy acceptance in the app.", "Label": "Enabled"},
+  {"Id": "registry.HKLM\\SOFTWARE\\Policies\\Mozilla\\Firefox\\GenerativeAI\\Chatbot", "Kind": "Registry", "Path": "HKLM\\SOFTWARE\\Policies\\Mozilla\\Firefox\\GenerativeAI", "Name": "Chatbot", "Value": 0, "Remove": false, "Group": "Advanced", "Feature": "tweak.FirefoxAI", "FeatureTitle": "Disable Firefox AI features", "Consequence": "Disables optional features, including local AI where supported. Confirm policy acceptance in the app.", "Label": "Chatbot"},
+  {"Id": "registry.HKLM\\SOFTWARE\\Policies\\Mozilla\\Firefox\\GenerativeAI\\SmartWindow", "Kind": "Registry", "Path": "HKLM\\SOFTWARE\\Policies\\Mozilla\\Firefox\\GenerativeAI", "Name": "SmartWindow", "Value": 0, "Remove": false, "Group": "Advanced", "Feature": "tweak.FirefoxAI", "FeatureTitle": "Disable Firefox AI features", "Consequence": "Disables optional features, including local AI where supported. Confirm policy acceptance in the app.", "Label": "SmartWindow"},
+  {"Id": "registry.HKLM\\SOFTWARE\\Policies\\Mozilla\\Firefox\\GenerativeAI\\LinkPreviews", "Kind": "Registry", "Path": "HKLM\\SOFTWARE\\Policies\\Mozilla\\Firefox\\GenerativeAI", "Name": "LinkPreviews", "Value": 0, "Remove": false, "Group": "Advanced", "Feature": "tweak.FirefoxAI", "FeatureTitle": "Disable Firefox AI features", "Consequence": "Disables optional features, including local AI where supported. Confirm policy acceptance in the app.", "Label": "LinkPreviews"},
+  {"Id": "registry.HKLM\\SOFTWARE\\Policies\\Mozilla\\Firefox\\GenerativeAI\\TabGroups", "Kind": "Registry", "Path": "HKLM\\SOFTWARE\\Policies\\Mozilla\\Firefox\\GenerativeAI", "Name": "TabGroups", "Value": 0, "Remove": false, "Group": "Advanced", "Feature": "tweak.FirefoxAI", "FeatureTitle": "Disable Firefox AI features", "Consequence": "Disables optional features, including local AI where supported. Confirm policy acceptance in the app.", "Label": "TabGroups"},
+  {"Id": "registry.HKLM\\SOFTWARE\\Policies\\Mozilla\\Firefox\\GenerativeAI\\Locked", "Kind": "Registry", "Path": "HKLM\\SOFTWARE\\Policies\\Mozilla\\Firefox\\GenerativeAI", "Name": "Locked", "Value": 1, "Remove": false, "Group": "Advanced", "Feature": "tweak.FirefoxAI", "FeatureTitle": "Disable Firefox AI features", "Consequence": "Disables optional features, including local AI where supported. Confirm policy acceptance in the app.", "Label": "Locked"},
+  {"Id": "registry.HKLM\\SOFTWARE\\Policies\\Microsoft\\Edge\\HubsSidebarEnabled", "Kind": "Registry", "Path": "HKLM\\SOFTWARE\\Policies\\Microsoft\\Edge", "Name": "HubsSidebarEnabled", "Value": 0, "Remove": false, "Group": "Advanced", "Feature": "tweak.EdgeAI", "FeatureTitle": "Disable Edge AI and Copilot", "Consequence": "Disables optional features, including local AI where supported. Confirm policy acceptance in the app.", "Label": "HubsSidebarEnabled"},
+  {"Id": "registry.HKLM\\SOFTWARE\\Policies\\Microsoft\\Edge\\Microsoft365CopilotChatIconEnabled", "Kind": "Registry", "Path": "HKLM\\SOFTWARE\\Policies\\Microsoft\\Edge", "Name": "Microsoft365CopilotChatIconEnabled", "Value": 0, "Remove": false, "Group": "Advanced", "Feature": "tweak.EdgeAI", "FeatureTitle": "Disable Edge AI and Copilot", "Consequence": "Disables optional features, including local AI where supported. Confirm policy acceptance in the app.", "Label": "Microsoft365CopilotChatIconEnabled"},
+  {"Id": "registry.HKLM\\SOFTWARE\\Policies\\Microsoft\\Edge\\CopilotPageContext", "Kind": "Registry", "Path": "HKLM\\SOFTWARE\\Policies\\Microsoft\\Edge", "Name": "CopilotPageContext", "Value": 0, "Remove": false, "Group": "Advanced", "Feature": "tweak.EdgeAI", "FeatureTitle": "Disable Edge AI and Copilot", "Consequence": "Disables optional features, including local AI where supported. Confirm policy acceptance in the app.", "Label": "CopilotPageContext"},
+  {"Id": "registry.HKLM\\SOFTWARE\\Policies\\Microsoft\\Edge\\EdgeEntraCopilotPageContext", "Kind": "Registry", "Path": "HKLM\\SOFTWARE\\Policies\\Microsoft\\Edge", "Name": "EdgeEntraCopilotPageContext", "Value": 0, "Remove": false, "Group": "Advanced", "Feature": "tweak.EdgeAI", "FeatureTitle": "Disable Edge AI and Copilot", "Consequence": "Disables optional features, including local AI where supported. Confirm policy acceptance in the app.", "Label": "EdgeEntraCopilotPageContext"},
+  {"Id": "registry.HKLM\\SOFTWARE\\Policies\\Microsoft\\Edge\\CopilotNewTabPageEnabled", "Kind": "Registry", "Path": "HKLM\\SOFTWARE\\Policies\\Microsoft\\Edge", "Name": "CopilotNewTabPageEnabled", "Value": 0, "Remove": false, "Group": "Advanced", "Feature": "tweak.EdgeAI", "FeatureTitle": "Disable Edge AI and Copilot", "Consequence": "Disables optional features, including local AI where supported. Confirm policy acceptance in the app.", "Label": "CopilotNewTabPageEnabled"},
+  {"Id": "registry.HKLM\\SOFTWARE\\Policies\\Microsoft\\Edge\\AllowBrowsingWithCopilot", "Kind": "Registry", "Path": "HKLM\\SOFTWARE\\Policies\\Microsoft\\Edge", "Name": "AllowBrowsingWithCopilot", "Value": 0, "Remove": false, "Group": "Advanced", "Feature": "tweak.EdgeAI", "FeatureTitle": "Disable Edge AI and Copilot", "Consequence": "Disables optional features, including local AI where supported. Confirm policy acceptance in the app.", "Label": "AllowBrowsingWithCopilot"},
+  {"Id": "registry.HKLM\\SOFTWARE\\Policies\\Microsoft\\Edge\\AIGenThemesEnabled", "Kind": "Registry", "Path": "HKLM\\SOFTWARE\\Policies\\Microsoft\\Edge", "Name": "AIGenThemesEnabled", "Value": 0, "Remove": false, "Group": "Advanced", "Feature": "tweak.EdgeAI", "FeatureTitle": "Disable Edge AI and Copilot", "Consequence": "Disables optional features, including local AI where supported. Confirm policy acceptance in the app.", "Label": "AIGenThemesEnabled"},
+  {"Id": "registry.HKLM\\SOFTWARE\\Policies\\Microsoft\\Edge\\GenAILocalFoundationalModelSettings", "Kind": "Registry", "Path": "HKLM\\SOFTWARE\\Policies\\Microsoft\\Edge", "Name": "GenAILocalFoundationalModelSettings", "Value": 1, "Remove": false, "Group": "Advanced", "Feature": "tweak.EdgeAI", "FeatureTitle": "Disable Edge AI and Copilot", "Consequence": "Disables optional features, including local AI where supported. Confirm policy acceptance in the app.", "Label": "GenAILocalFoundationalModelSettings"},
+  {"Id": "registry.HKCU\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsCopilot\\TurnOffWindowsCopilot", "Kind": "Registry", "Path": "HKCU\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsCopilot", "Name": "TurnOffWindowsCopilot", "Value": 1, "Remove": false, "Group": "Advanced", "Feature": "tweak.WindowsAI", "FeatureTitle": "Disable Windows Copilot and Click to Do", "Consequence": "Disables optional AI interfaces where supported.", "Label": "TurnOffWindowsCopilot"},
+  {"Id": "registry.HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsAI\\DisableAIDataAnalysis", "Kind": "Registry", "Path": "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsAI", "Name": "DisableAIDataAnalysis", "Value": 1, "Remove": false, "Group": "Advanced", "Feature": "tweak.Recall", "FeatureTitle": "Disable Recall snapshots and enablement", "Consequence": "May delete Recall history; snapshots cannot be restored by a settings backup. Restart may be required.", "Label": "DisableAIDataAnalysis"},
+  {"Id": "registry.HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsAI\\DisableClickToDo", "Kind": "Registry", "Path": "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsAI", "Name": "DisableClickToDo", "Value": 1, "Remove": false, "Group": "Advanced", "Feature": "tweak.WindowsAI", "FeatureTitle": "Disable Windows Copilot and Click to Do", "Consequence": "Disables optional AI interfaces where supported.", "Label": "DisableClickToDo"},
+  {"Id": "registry.HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Paint\\DisableCocreator", "Kind": "Registry", "Path": "HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Paint", "Name": "DisableCocreator", "Value": 1, "Remove": false, "Group": "Advanced", "Feature": "tweak.PaintAI", "FeatureTitle": "Disable Paint AI tools", "Consequence": "Disables optional features, including local AI where supported. Confirm policy acceptance in the app.", "Label": "DisableCocreator"},
+  {"Id": "registry.HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Paint\\DisableGenerativeFill", "Kind": "Registry", "Path": "HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Paint", "Name": "DisableGenerativeFill", "Value": 1, "Remove": false, "Group": "Advanced", "Feature": "tweak.PaintAI", "FeatureTitle": "Disable Paint AI tools", "Consequence": "Disables optional features, including local AI where supported. Confirm policy acceptance in the app.", "Label": "DisableGenerativeFill"},
+  {"Id": "registry.HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Paint\\DisableImageCreator", "Kind": "Registry", "Path": "HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Paint", "Name": "DisableImageCreator", "Value": 1, "Remove": false, "Group": "Advanced", "Feature": "tweak.PaintAI", "FeatureTitle": "Disable Paint AI tools", "Consequence": "Disables optional features, including local AI where supported. Confirm policy acceptance in the app.", "Label": "DisableImageCreator"},
+  {"Id": "registry.HKLM\\SOFTWARE\\Policies\\WindowsNotepad\\DisableAIFeatures", "Kind": "Registry", "Path": "HKLM\\SOFTWARE\\Policies\\WindowsNotepad", "Name": "DisableAIFeatures", "Value": 1, "Remove": false, "Group": "Advanced", "Feature": "tweak.NotepadAI", "FeatureTitle": "Disable Notepad AI tools", "Consequence": "Disables optional features, including local AI where supported. Confirm policy acceptance in the app.", "Label": "DisableAIFeatures"},
+  {"Id": "registry.HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\System\\AllowCrossDeviceClipboard", "Kind": "Registry", "Path": "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\System", "Name": "AllowCrossDeviceClipboard", "Value": 0, "Remove": false, "Group": "Advanced", "Feature": "tweak.CloudClipboard", "FeatureTitle": "Disable cross-device clipboard", "Consequence": "Clipboard sync between devices stops; local copy/paste remains.", "Label": "AllowCrossDeviceClipboard"},
+  {"Id": "registry.HKLM\\SOFTWARE\\Policies\\Google\\Chrome\\SpellCheckServiceEnabled", "Kind": "Registry", "Path": "HKLM\\SOFTWARE\\Policies\\Google\\Chrome", "Name": "SpellCheckServiceEnabled", "Value": 0, "Remove": false, "Group": "Advanced", "Feature": "tweak.ChromeSpellcheck", "FeatureTitle": "Disable Chrome online spellcheck", "Consequence": "Cloud spellchecking stops; local spellchecking remains.", "Label": "SpellCheckServiceEnabled"},
+  {"Id": "registry.HKLM\\SOFTWARE\\Policies\\Microsoft\\Edge\\MicrosoftEditorProofingEnabled", "Kind": "Registry", "Path": "HKLM\\SOFTWARE\\Policies\\Microsoft\\Edge", "Name": "MicrosoftEditorProofingEnabled", "Value": 0, "Remove": false, "Group": "Advanced", "Feature": "tweak.EdgeProofing", "FeatureTitle": "Disable Microsoft Editor online proofing", "Consequence": "Online spelling/grammar assistance stops in supported profiles.", "Label": "MicrosoftEditorProofingEnabled"},
+  {"Id": "registry.HKLM\\SOFTWARE\\Policies\\Mozilla\\Firefox\\AIControls\\Default\\Value", "Kind": "Registry", "Path": "HKLM\\SOFTWARE\\Policies\\Mozilla\\Firefox\\AIControls\\Default", "Name": "Value", "Type": "String", "Value": "blocked", "Remove": false, "Group": "Advanced", "Feature": "tweak.FirefoxAI", "FeatureTitle": "Disable Firefox AI features", "Consequence": "Disables optional features, including local AI where supported. Confirm policy acceptance in the app.", "Label": "Value"},
+  {"Id": "registry.HKLM\\SOFTWARE\\Policies\\Mozilla\\Firefox\\AIControls\\Default\\Locked", "Kind": "Registry", "Path": "HKLM\\SOFTWARE\\Policies\\Mozilla\\Firefox\\AIControls\\Default", "Name": "Locked", "Value": 1, "Remove": false, "Group": "Advanced", "Feature": "tweak.FirefoxAI", "FeatureTitle": "Disable Firefox AI features", "Consequence": "Disables optional features, including local AI where supported. Confirm policy acceptance in the app.", "Label": "Locked"},
+  {"Id": "registry.HKLM\\SOFTWARE\\Policies\\Mozilla\\Firefox\\AIControls\\Translations\\Value", "Kind": "Registry", "Path": "HKLM\\SOFTWARE\\Policies\\Mozilla\\Firefox\\AIControls\\Translations", "Name": "Value", "Type": "String", "Value": "blocked", "Remove": false, "Group": "Advanced", "Feature": "tweak.FirefoxAI", "FeatureTitle": "Disable Firefox AI features", "Consequence": "Disables optional features, including local AI where supported. Confirm policy acceptance in the app.", "Label": "Value"},
+  {"Id": "registry.HKLM\\SOFTWARE\\Policies\\Mozilla\\Firefox\\AIControls\\Translations\\Locked", "Kind": "Registry", "Path": "HKLM\\SOFTWARE\\Policies\\Mozilla\\Firefox\\AIControls\\Translations", "Name": "Locked", "Value": 1, "Remove": false, "Group": "Advanced", "Feature": "tweak.FirefoxAI", "FeatureTitle": "Disable Firefox AI features", "Consequence": "Disables optional features, including local AI where supported. Confirm policy acceptance in the app.", "Label": "Locked"},
+  {"Id": "registry.HKLM\\SOFTWARE\\Policies\\Mozilla\\Firefox\\AIControls\\PDFAltText\\Value", "Kind": "Registry", "Path": "HKLM\\SOFTWARE\\Policies\\Mozilla\\Firefox\\AIControls\\PDFAltText", "Name": "Value", "Type": "String", "Value": "blocked", "Remove": false, "Group": "Advanced", "Feature": "tweak.FirefoxAI", "FeatureTitle": "Disable Firefox AI features", "Consequence": "Disables optional features, including local AI where supported. Confirm policy acceptance in the app.", "Label": "Value"},
+  {"Id": "registry.HKLM\\SOFTWARE\\Policies\\Mozilla\\Firefox\\AIControls\\PDFAltText\\Locked", "Kind": "Registry", "Path": "HKLM\\SOFTWARE\\Policies\\Mozilla\\Firefox\\AIControls\\PDFAltText", "Name": "Locked", "Value": 1, "Remove": false, "Group": "Advanced", "Feature": "tweak.FirefoxAI", "FeatureTitle": "Disable Firefox AI features", "Consequence": "Disables optional features, including local AI where supported. Confirm policy acceptance in the app.", "Label": "Locked"},
+  {"Id": "registry.HKLM\\SOFTWARE\\Policies\\Mozilla\\Firefox\\AIControls\\SmartTabGroups\\Value", "Kind": "Registry", "Path": "HKLM\\SOFTWARE\\Policies\\Mozilla\\Firefox\\AIControls\\SmartTabGroups", "Name": "Value", "Type": "String", "Value": "blocked", "Remove": false, "Group": "Advanced", "Feature": "tweak.FirefoxAI", "FeatureTitle": "Disable Firefox AI features", "Consequence": "Disables optional features, including local AI where supported. Confirm policy acceptance in the app.", "Label": "Value"},
+  {"Id": "registry.HKLM\\SOFTWARE\\Policies\\Mozilla\\Firefox\\AIControls\\SmartTabGroups\\Locked", "Kind": "Registry", "Path": "HKLM\\SOFTWARE\\Policies\\Mozilla\\Firefox\\AIControls\\SmartTabGroups", "Name": "Locked", "Value": 1, "Remove": false, "Group": "Advanced", "Feature": "tweak.FirefoxAI", "FeatureTitle": "Disable Firefox AI features", "Consequence": "Disables optional features, including local AI where supported. Confirm policy acceptance in the app.", "Label": "Locked"},
+  {"Id": "registry.HKLM\\SOFTWARE\\Policies\\Mozilla\\Firefox\\AIControls\\LinkPreviewKeyPoints\\Value", "Kind": "Registry", "Path": "HKLM\\SOFTWARE\\Policies\\Mozilla\\Firefox\\AIControls\\LinkPreviewKeyPoints", "Name": "Value", "Type": "String", "Value": "blocked", "Remove": false, "Group": "Advanced", "Feature": "tweak.FirefoxAI", "FeatureTitle": "Disable Firefox AI features", "Consequence": "Disables optional features, including local AI where supported. Confirm policy acceptance in the app.", "Label": "Value"},
+  {"Id": "registry.HKLM\\SOFTWARE\\Policies\\Mozilla\\Firefox\\AIControls\\LinkPreviewKeyPoints\\Locked", "Kind": "Registry", "Path": "HKLM\\SOFTWARE\\Policies\\Mozilla\\Firefox\\AIControls\\LinkPreviewKeyPoints", "Name": "Locked", "Value": 1, "Remove": false, "Group": "Advanced", "Feature": "tweak.FirefoxAI", "FeatureTitle": "Disable Firefox AI features", "Consequence": "Disables optional features, including local AI where supported. Confirm policy acceptance in the app.", "Label": "Locked"},
+  {"Id": "registry.HKLM\\SOFTWARE\\Policies\\Mozilla\\Firefox\\AIControls\\SidebarChatbot\\Value", "Kind": "Registry", "Path": "HKLM\\SOFTWARE\\Policies\\Mozilla\\Firefox\\AIControls\\SidebarChatbot", "Name": "Value", "Type": "String", "Value": "blocked", "Remove": false, "Group": "Advanced", "Feature": "tweak.FirefoxAI", "FeatureTitle": "Disable Firefox AI features", "Consequence": "Disables optional features, including local AI where supported. Confirm policy acceptance in the app.", "Label": "Value"},
+  {"Id": "registry.HKLM\\SOFTWARE\\Policies\\Mozilla\\Firefox\\AIControls\\SidebarChatbot\\Locked", "Kind": "Registry", "Path": "HKLM\\SOFTWARE\\Policies\\Mozilla\\Firefox\\AIControls\\SidebarChatbot", "Name": "Locked", "Value": 1, "Remove": false, "Group": "Advanced", "Feature": "tweak.FirefoxAI", "FeatureTitle": "Disable Firefox AI features", "Consequence": "Disables optional features, including local AI where supported. Confirm policy acceptance in the app.", "Label": "Locked"},
+  {"Id": "registry.HKLM\\SOFTWARE\\Policies\\Mozilla\\Firefox\\AIControls\\SmartWindow\\Value", "Kind": "Registry", "Path": "HKLM\\SOFTWARE\\Policies\\Mozilla\\Firefox\\AIControls\\SmartWindow", "Name": "Value", "Type": "String", "Value": "blocked", "Remove": false, "Group": "Advanced", "Feature": "tweak.FirefoxAI", "FeatureTitle": "Disable Firefox AI features", "Consequence": "Disables optional features, including local AI where supported. Confirm policy acceptance in the app.", "Label": "Value"},
+  {"Id": "registry.HKLM\\SOFTWARE\\Policies\\Mozilla\\Firefox\\AIControls\\SmartWindow\\Locked", "Kind": "Registry", "Path": "HKLM\\SOFTWARE\\Policies\\Mozilla\\Firefox\\AIControls\\SmartWindow", "Name": "Locked", "Value": 1, "Remove": false, "Group": "Advanced", "Feature": "tweak.FirefoxAI", "FeatureTitle": "Disable Firefox AI features", "Consequence": "Disables optional features, including local AI where supported. Confirm policy acceptance in the app.", "Label": "Locked"},
+  {"Id": "registry.HKLM\\SOFTWARE\\Policies\\Mozilla\\Firefox\\AIControls\\SpeechRecognition\\Value", "Kind": "Registry", "Path": "HKLM\\SOFTWARE\\Policies\\Mozilla\\Firefox\\AIControls\\SpeechRecognition", "Name": "Value", "Type": "String", "Value": "blocked", "Remove": false, "Group": "Advanced", "Feature": "tweak.FirefoxAI", "FeatureTitle": "Disable Firefox AI features", "Consequence": "Disables optional features, including local AI where supported. Confirm policy acceptance in the app.", "Label": "Value"},
+  {"Id": "registry.HKLM\\SOFTWARE\\Policies\\Mozilla\\Firefox\\AIControls\\SpeechRecognition\\Locked", "Kind": "Registry", "Path": "HKLM\\SOFTWARE\\Policies\\Mozilla\\Firefox\\AIControls\\SpeechRecognition", "Name": "Locked", "Value": 1, "Remove": false, "Group": "Advanced", "Feature": "tweak.FirefoxAI", "FeatureTitle": "Disable Firefox AI features", "Consequence": "Disables optional features, including local AI where supported. Confirm policy acceptance in the app.", "Label": "Locked"},
+  {"Id": "registry.HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\Windows Search\\AllowCloudSearch", "Kind": "Registry", "Path": "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\Windows Search", "Name": "AllowCloudSearch", "Value": 0, "Type": "DWord", "Remove": false, "Group": "Advanced", "Feature": "tweak.WindowsSearch", "FeatureTitle": "Disable Windows web and cloud search", "Consequence": "Local search remains. Web/cloud results are disabled; edition restrictions apply.", "Label": "AllowCloudSearch"},
+  {"Id": "registry.HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\Windows Search\\DisableWebSearch", "Kind": "Registry", "Path": "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\Windows Search", "Name": "DisableWebSearch", "Value": 1, "Type": "DWord", "Remove": false, "Group": "Advanced", "Feature": "tweak.WindowsSearch", "FeatureTitle": "Disable Windows web and cloud search", "Consequence": "Local search remains. Web/cloud results are disabled; edition restrictions apply.", "Label": "DisableWebSearch"},
+  {"Id": "registry.HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\Windows Search\\ConnectedSearchUseWeb", "Kind": "Registry", "Path": "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\Windows Search", "Name": "ConnectedSearchUseWeb", "Value": 0, "Type": "DWord", "Remove": false, "Group": "Advanced", "Feature": "tweak.WindowsSearch", "FeatureTitle": "Disable Windows web and cloud search", "Consequence": "Local search remains. Web/cloud results are disabled; edition restrictions apply.", "Label": "ConnectedSearchUseWeb"},
+  {"Id": "registry.HKCU\\Software\\Policies\\Microsoft\\Windows\\Explorer\\DisableSearchBoxSuggestions", "Kind": "Registry", "Path": "HKCU\\Software\\Policies\\Microsoft\\Windows\\Explorer", "Name": "DisableSearchBoxSuggestions", "Value": 1, "Type": "DWord", "Remove": false, "Group": "Advanced", "Feature": "tweak.WindowsSearch", "FeatureTitle": "Disable Windows web and cloud search", "Consequence": "Local search remains. Web/cloud results are disabled; edition restrictions apply.", "Label": "DisableSearchBoxSuggestions"},
+  {"Id": "registry.HKLM\\SOFTWARE\\Policies\\Google\\Chrome\\SearchSuggestEnabled", "Kind": "Registry", "Path": "HKLM\\SOFTWARE\\Policies\\Google\\Chrome", "Name": "SearchSuggestEnabled", "Value": 0, "Type": "DWord", "Remove": false, "Group": "Advanced", "Feature": "tweak.SearchSuggestions", "FeatureTitle": "Disable browser online suggestions", "Consequence": "Typed text is not sent for suggestions. Firefox version/region restrictions apply.", "Label": "SearchSuggestEnabled"},
+  {"Id": "registry.HKLM\\SOFTWARE\\Policies\\Microsoft\\Edge\\SearchSuggestEnabled", "Kind": "Registry", "Path": "HKLM\\SOFTWARE\\Policies\\Microsoft\\Edge", "Name": "SearchSuggestEnabled", "Value": 0, "Type": "DWord", "Remove": false, "Group": "Advanced", "Feature": "tweak.SearchSuggestions", "FeatureTitle": "Disable browser online suggestions", "Consequence": "Typed text is not sent for suggestions. Firefox version/region restrictions apply.", "Label": "SearchSuggestEnabled"},
+  {"Id": "registry.HKLM\\SOFTWARE\\Policies\\BraveSoftware\\Brave\\SearchSuggestEnabled", "Kind": "Registry", "Path": "HKLM\\SOFTWARE\\Policies\\BraveSoftware\\Brave", "Name": "SearchSuggestEnabled", "Value": 0, "Type": "DWord", "Remove": false, "Group": "Advanced", "Feature": "tweak.SearchSuggestions", "FeatureTitle": "Disable browser online suggestions", "Consequence": "Typed text is not sent for suggestions. Firefox version/region restrictions apply.", "Label": "SearchSuggestEnabled"},
+  {"Id": "registry.HKLM\\SOFTWARE\\Policies\\Mozilla\\Firefox\\SearchSuggestEnabled", "Kind": "Registry", "Path": "HKLM\\SOFTWARE\\Policies\\Mozilla\\Firefox", "Name": "SearchSuggestEnabled", "Value": 0, "Type": "DWord", "Remove": false, "Group": "Advanced", "Feature": "tweak.SearchSuggestions", "FeatureTitle": "Disable browser online suggestions", "Consequence": "Typed text is not sent for suggestions. Firefox version/region restrictions apply.", "Label": "SearchSuggestEnabled"},
+  {"Id": "registry.HKLM\\SOFTWARE\\Policies\\Mozilla\\Firefox\\FirefoxSuggest\\WebSuggestions", "Kind": "Registry", "Path": "HKLM\\SOFTWARE\\Policies\\Mozilla\\Firefox\\FirefoxSuggest", "Name": "WebSuggestions", "Value": 0, "Type": "DWord", "Remove": false, "Group": "Advanced", "Feature": "tweak.SearchSuggestions", "FeatureTitle": "Disable browser online suggestions", "Consequence": "Typed text is not sent for suggestions. Firefox version/region restrictions apply.", "Label": "WebSuggestions"},
+  {"Id": "registry.HKLM\\SOFTWARE\\Policies\\Mozilla\\Firefox\\FirefoxSuggest\\SponsoredSuggestions", "Kind": "Registry", "Path": "HKLM\\SOFTWARE\\Policies\\Mozilla\\Firefox\\FirefoxSuggest", "Name": "SponsoredSuggestions", "Value": 0, "Type": "DWord", "Remove": false, "Group": "Advanced", "Feature": "tweak.SearchSuggestions", "FeatureTitle": "Disable browser online suggestions", "Consequence": "Typed text is not sent for suggestions. Firefox version/region restrictions apply.", "Label": "SponsoredSuggestions"},
+  {"Id": "registry.HKLM\\SOFTWARE\\Policies\\Mozilla\\Firefox\\FirefoxSuggest\\OnlineEnabled", "Kind": "Registry", "Path": "HKLM\\SOFTWARE\\Policies\\Mozilla\\Firefox\\FirefoxSuggest", "Name": "OnlineEnabled", "Value": 0, "Type": "DWord", "Remove": false, "Group": "Advanced", "Feature": "tweak.SearchSuggestions", "FeatureTitle": "Disable browser online suggestions", "Consequence": "Typed text is not sent for suggestions. Firefox version/region restrictions apply.", "Label": "OnlineEnabled"},
+  {"Id": "registry.HKLM\\SOFTWARE\\Policies\\Mozilla\\Firefox\\FirefoxSuggest\\ImproveSuggest", "Kind": "Registry", "Path": "HKLM\\SOFTWARE\\Policies\\Mozilla\\Firefox\\FirefoxSuggest", "Name": "ImproveSuggest", "Value": 0, "Type": "DWord", "Remove": false, "Group": "Advanced", "Feature": "tweak.SearchSuggestions", "FeatureTitle": "Disable browser online suggestions", "Consequence": "Typed text is not sent for suggestions. Firefox version/region restrictions apply.", "Label": "ImproveSuggest"},
+  {"Id": "registry.HKLM\\SOFTWARE\\Policies\\Mozilla\\Firefox\\FirefoxSuggest\\Locked", "Kind": "Registry", "Path": "HKLM\\SOFTWARE\\Policies\\Mozilla\\Firefox\\FirefoxSuggest", "Name": "Locked", "Value": 1, "Type": "DWord", "Remove": false, "Group": "Advanced", "Feature": "tweak.SearchSuggestions", "FeatureTitle": "Disable browser online suggestions", "Consequence": "Typed text is not sent for suggestions. Firefox version/region restrictions apply.", "Label": "Locked"},
+  {"Id": "registry.HKLM\\SOFTWARE\\Policies\\Microsoft\\Edge\\BackgroundModeEnabled", "Kind": "Registry", "Path": "HKLM\\SOFTWARE\\Policies\\Microsoft\\Edge", "Name": "BackgroundModeEnabled", "Value": 0, "Type": "DWord", "Remove": false, "Group": "Advanced", "Feature": "tweak.EdgeBackground", "FeatureTitle": "Disable Edge background mode and Startup Boost", "Consequence": "Background web apps stop with Edge; launch may be slower.", "Label": "BackgroundModeEnabled"},
+  {"Id": "registry.HKLM\\SOFTWARE\\Policies\\Microsoft\\Edge\\StartupBoostEnabled", "Kind": "Registry", "Path": "HKLM\\SOFTWARE\\Policies\\Microsoft\\Edge", "Name": "StartupBoostEnabled", "Value": 0, "Type": "DWord", "Remove": false, "Group": "Advanced", "Feature": "tweak.EdgeBackground", "FeatureTitle": "Disable Edge background mode and Startup Boost", "Consequence": "Background web apps stop with Edge; launch may be slower.", "Label": "StartupBoostEnabled"},
+  {"Id": "registry.HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsAI\\AllowRecallEnablement", "Kind": "Registry", "Path": "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsAI", "Name": "AllowRecallEnablement", "Value": 0, "Type": "DWord", "Remove": false, "Group": "Advanced", "Feature": "tweak.Recall", "FeatureTitle": "Disable Recall snapshots and enablement", "Consequence": "May delete Recall history; snapshots cannot be restored by a settings backup. Restart may be required.", "Label": "AllowRecallEnablement"},
+  {"Id": "registry.HKCU\\Software\\Policies\\Microsoft\\office\\16.0\\common\\privacy\\UserContentDisabled", "Kind": "Registry", "Path": "HKCU\\Software\\Policies\\Microsoft\\office\\16.0\\common\\privacy", "Name": "UserContentDisabled", "Value": 2, "Type": "DWord", "Remove": false, "Group": "Advanced", "Feature": "tweak.OfficeCloud", "FeatureTitle": "Disable connected Office experiences", "Consequence": "Cloud analysis, translation, downloaded content and some add-ins may stop working.", "Label": "UserContentDisabled"},
+  {"Id": "registry.HKCU\\Software\\Policies\\Microsoft\\office\\16.0\\common\\privacy\\DownloadContentDisabled", "Kind": "Registry", "Path": "HKCU\\Software\\Policies\\Microsoft\\office\\16.0\\common\\privacy", "Name": "DownloadContentDisabled", "Value": 2, "Type": "DWord", "Remove": false, "Group": "Advanced", "Feature": "tweak.OfficeCloud", "FeatureTitle": "Disable connected Office experiences", "Consequence": "Cloud analysis, translation, downloaded content and some add-ins may stop working.", "Label": "DownloadContentDisabled"},
+  {"Id": "registry.HKCU\\Software\\Policies\\Microsoft\\office\\16.0\\common\\privacy\\ControllerConnectedServicesEnabled", "Kind": "Registry", "Path": "HKCU\\Software\\Policies\\Microsoft\\office\\16.0\\common\\privacy", "Name": "ControllerConnectedServicesEnabled", "Value": 2, "Type": "DWord", "Remove": false, "Group": "Advanced", "Feature": "tweak.OfficeCloud", "FeatureTitle": "Disable connected Office experiences", "Consequence": "Cloud analysis, translation, downloaded content and some add-ins may stop working.", "Label": "ControllerConnectedServicesEnabled"},
+  {"Id": "registry.HKCU\\Software\\Policies\\Microsoft\\office\\16.0\\common\\privacy\\DisconnectedState", "Kind": "Registry", "Path": "HKCU\\Software\\Policies\\Microsoft\\office\\16.0\\common\\privacy", "Name": "DisconnectedState", "Value": 2, "Type": "DWord", "Remove": false, "Group": "Advanced", "Feature": "tweak.OfficeCloud", "FeatureTitle": "Disable connected Office experiences", "Consequence": "Cloud analysis, translation, downloaded content and some add-ins may stop working.", "Label": "DisconnectedState"}
+]
+'@
+    $operations=ConvertFrom-Json -InputObject $json
+    foreach($operation in $operations){$operation}
+}
+
+function Get-BBCatalog {
+    foreach($op in @(Get-BBBaseCatalog)){
+        $op|Add-Member NoteProperty Feature $op.Id
+        $op|Add-Member NoteProperty FeatureTitle $op.Label
+        $op|Add-Member NoteProperty Consequence 'App removal can delete local app data; snapshots do not contain app files.'
+        $op
+    }
+    [pscustomobject]@{Id='app.OneDrive';Kind='OneDrive';Name='Microsoft.OneDrive';Label='Microsoft OneDrive sync client';Group='Advanced';Path='';Feature='app.OneDrive';FeatureTitle='Uninstall Microsoft OneDrive';Consequence='Stops OneDrive/SharePoint sync. Machine installations affect all accounts. Download needed online-only files first; snapshots contain no cloud files. Existing file folders are preserved.'}
+    Get-BBMigratedCatalog
+}
+function Get-BBAdvancedFeatures {
+    Get-BBCatalog|Where-Object Group -eq Advanced|Group-Object Feature|ForEach-Object {
+        $first=$_.Group[0]
+        [pscustomobject]@{Id=$_.Name;Title=$first.FeatureTitle;Consequence=$first.Consequence;Kind=$first.Kind;Name=$first.Name}
+    }
+}
+
 function Get-BBSelection {
     param([string]$AdvancedOptions='')
     $catalog=@(Get-BBCatalog)
     $ids=@($AdvancedOptions.Split(',')|ForEach-Object {$_.Trim()}|Where-Object {$_}|Select-Object -Unique)
-    foreach($id in $ids){if($id -notin @($catalog|Where-Object Group -eq Advanced|ForEach-Object Id)){throw "Unknown Advanced app ID: $id"}}
-    $catalog|Where-Object {$_.Group -eq 'Normal' -or $_.Id -in $ids}
+    foreach($id in $ids){if($id -notin @($catalog|Where-Object Group -eq Advanced|ForEach-Object Feature)){throw "Unknown Advanced feature ID: $id"}}
+    $catalog|Where-Object {$_.Group -eq 'Normal' -or $_.Feature -in $ids}
 }
 
 function Get-BBDependencyIndex {
@@ -139,33 +262,371 @@ function Test-BBPackageProtected {
     param($Package)
     return $Package.IsFramework -or $Package.NonRemovable -or $Package.IsResourcePackage -or @($Package.RequiredBy).Count -gt 0 -or $Package.SignatureKind -notin @('Store','System') -or $Package.Name -notin @(Get-BBCatalog|Where-Object Kind -eq Appx|ForEach-Object Name)
 }
+function Get-BBTask {
+    param([string]$Path)
+    $scheduler = New-Object -ComObject 'Schedule.Service'
+    $scheduler.Connect()
+    $cut = $Path.LastIndexOf('\')
+    try {
+        $folder = $scheduler.GetFolder($Path.Substring(0, $cut))
+        $folder.GetTask($Path.Substring($cut + 1))
+    } catch {
+        # COM wrappers preserve the underlying HRESULT in the inner exception.
+        $cause = $_.Exception
+        while ($null -ne $cause.InnerException) { $cause = $cause.InnerException }
+        if ($cause.HResult -in @(-2147024894, -2147024893, -2147216625)) { return $null }
+        throw
+    }
+}
+
+function Read-BBTweakState {
+    param($Operation)
+    switch ($Operation.Kind) {
+        'Registry' { Read-BBRegistry $Operation.Path $Operation.Name }
+        'Task' {
+            $task = Get-BBTask $Operation.Path
+            if ($null -eq $task) { return [pscustomobject]@{ Exists=$false } }
+            [pscustomobject]@{ Exists=$true; Enabled=[bool]$task.Enabled }
+        }
+        'Service' {
+            $service = Get-CimInstance -ClassName Win32_Service -Filter "Name='$($Operation.Name)'" -ErrorAction Stop
+            if ($null -eq $service) { return [pscustomobject]@{ Exists=$false } }
+            if ($service.State -notin @('Running','Stopped')) { throw "Service is in transient/unsupported state: $($service.State). Retry later." }
+            $path = 'HKLM\SYSTEM\CurrentControlSet\Services\' + $Operation.Name
+            $start = Read-BBRegistry $path 'Start'
+            $delayed = Read-BBRegistry $path 'DelayedAutoStart'
+            if (-not $start.Exists -or $start.Value -notin @(2,3,4)) { throw 'Unsupported service startup configuration.' }
+            [pscustomobject]@{
+                Exists=$true; Start=[int]$start.Value; Running=($service.State -eq 'Running')
+                DelayedExists=[bool]$delayed.Exists; Delayed=$(if ($delayed.Exists) { [int]$delayed.Value } else { 0 })
+            }
+        }
+        default { throw 'Unknown operation kind.' }
+    }
+}
+
+function Write-BBTweakState {
+    param($Operation, $State)
+    switch ($Operation.Kind) {
+        'Registry' { Write-BBRegistry $Operation.Path $Operation.Name $State }
+        'Task' {
+            $task = Get-BBTask $Operation.Path
+            if ($null -eq $task) { throw 'Task disappeared before the change.' }
+            $task.Enabled = [bool]$State.Enabled
+        }
+        'Service' {
+            $startup = switch ([int]$State.Start) { 2 { 'Automatic' }; 3 { 'Manual' }; 4 { 'Disabled' }; default { throw 'Unsupported startup type.' } }
+            Set-Service -Name $Operation.Name -StartupType $startup -ErrorAction Stop
+            $delayed = if ($State.DelayedExists) {
+                [pscustomobject]@{ Exists=$true; Type='DWord'; Value=[int]$State.Delayed }
+            } else { [pscustomobject]@{ Exists=$false } }
+            $servicePath='HKLM\SYSTEM\CurrentControlSet\Services\' + $Operation.Name
+            $currentDelayed=Read-BBRegistry $servicePath 'DelayedAutoStart'
+            if(-not (Test-BBStateEqual ([pscustomobject]@{Kind='Registry'}) $currentDelayed $delayed)){
+                Write-BBRegistry $servicePath 'DelayedAutoStart' $delayed
+            }
+            $svc = Get-Service -Name $Operation.Name -ErrorAction Stop
+            if ($State.Running) {
+                if ($svc.Status -ne 'Running') { $svc.Start() }
+                $wanted = [System.ServiceProcess.ServiceControllerStatus]::Running
+            } else {
+                if ($svc.Status -ne 'Stopped') { Stop-Service -Name $Operation.Name -NoWait -ErrorAction Stop }
+                $wanted = [System.ServiceProcess.ServiceControllerStatus]::Stopped
+            }
+            $svc.WaitForStatus($wanted, [timespan]::FromSeconds(20))
+        }
+    }
+}
+
+function Get-BBApplicationVersion {
+    param([string[]]$Paths)
+    foreach($path in $Paths){
+        if($path -and [IO.File]::Exists($path)){
+            $version=[Diagnostics.FileVersionInfo]::GetVersionInfo($path).ProductVersion
+            if($version -match '(\d+\.\d+(?:\.\d+){0,2})'){return $Matches[1]}
+            return ''
+        }
+    }
+    return $null
+}
+
+function Get-BBHostContext {
+    $windows='HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
+    $edition=Read-BBRegistry $windows 'EditionID'
+    $build=Read-BBRegistry $windows 'CurrentBuildNumber'
+    $ubr=Read-BBRegistry $windows 'UBR'
+    $pf=[Environment]::GetFolderPath('ProgramFiles')
+    $pf86=[Environment]::GetFolderPath('ProgramFilesX86')
+    $local=[Environment]::GetFolderPath('LocalApplicationData')
+    $apps=@{}
+    foreach($app in @(
+        @('Chrome','Google\Chrome\Application\chrome.exe'),
+        @('Edge','Microsoft\Edge\Application\msedge.exe'),
+        @('Brave','BraveSoftware\Brave-Browser\Application\brave.exe'),
+        @('Firefox','Mozilla Firefox\firefox.exe'),
+        @('VSCode','Microsoft VS Code\Code.exe')
+    )){
+        $paths=@((Join-Path $pf $app[1]),(Join-Path $pf86 $app[1]),(Join-Path $local $app[1]),(Join-Path $local ('Programs\'+$app[1])))
+        $exe=[IO.Path]::GetFileName($app[1])
+        foreach($hive in @('HKCU','HKLM')){
+            $registered=Read-BBRegistry "$hive\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\$exe" ''
+            if($registered.Exists){$paths+=([string]$registered.Value).Trim('"')}
+        }
+        $apps[$app[0]]=Get-BBApplicationVersion $paths
+    }
+    $office=Read-BBRegistry 'HKLM\SOFTWARE\Microsoft\Office\ClickToRun\Configuration' 'VersionToReport'
+    $officeRoot=Read-BBRegistry 'HKLM\SOFTWARE\Microsoft\Office\16.0\Common\InstallRoot' 'Path'
+    $office32=Read-BBRegistry 'HKLM\SOFTWARE\Wow6432Node\Microsoft\Office\16.0\Common\InstallRoot' 'Path'
+    $apps.Office=if($office.Exists){[string]$office.Value}elseif($officeRoot.Exists -or $office32.Exists){'16.0'}else{$null}
+    $exceptions=Read-BBRegistry 'HKLM\SOFTWARE\Policies\Microsoft\Windows\AppPrivacy' 'LetAppsGetDiagnosticInfo_ForceAllowTheseApps'
+    $userControl=Read-BBRegistry 'HKLM\SOFTWARE\Policies\Microsoft\Windows\AppPrivacy' 'LetAppsGetDiagnosticInfo_UserInControlOfTheseApps'
+    [pscustomobject]@{Edition=[string]$edition.Value;Build=[int]$build.Value;UBR=$(if($ubr.Exists){[int]$ubr.Value}else{0});Apps=$apps;DiagnosticExceptions=($exceptions.Exists -or $userControl.Exists)}
+}
+
+function Get-BBSupport {
+    param($Operation,$Context)
+    $state='Unknown';$note='Support has not been validated for this policy/version.'
+    if($null -eq $Context){return [pscustomobject]@{State=$state;Note=$note}}
+    $name=$Operation.Name;$path=$Operation.Path
+    if($Operation.Kind -in @('Service','Task','CopilotApp')){
+        return [pscustomobject]@{State='Supported';Note='Availability is checked on this machine.'}
+    }
+    if($path -like '*\Session Manager\Environment' -or $path -eq 'HKCU\Environment'){
+        return [pscustomobject]@{State='Supported';Note='Environment opt-out; applies to new processes after sign-out/sign-in.'}
+    }
+    $product=switch -Wildcard ($path){
+        '*\Google\Chrome*' {'Chrome';break}
+        '*\Microsoft\Edge*' {'Edge';break}
+        '*\BraveSoftware\Brave*' {'Brave';break}
+        '*\Mozilla\Firefox*' {'Firefox';break}
+        '*\Microsoft\VSCode*' {'VSCode';break}
+        '*\Microsoft\office\*' {'Office';break}
+        default {''}
+    }
+    if($product){
+        if(-not $Context.Apps.ContainsKey($product)){$state='Unknown';$note="$product installation/version was not detected reliably."}
+        elseif($null -eq $Context.Apps[$product]){$state='NotInstalled';$note="$product was not found in standard or registered installation paths."}
+        else{
+            $version=[string]$Context.Apps[$product]
+            $minimum=switch($name){
+                'DisableDefaultBrowserAgent' {'75.0'}
+                'UrlKeyedAnonymizedDataCollectionEnabled' {'69.0'}
+                'SpellCheckServiceEnabled' {'22.0'}
+                'MicrosoftEditorProofingEnabled' {'105.0'}
+                'BackgroundModeEnabled' {'77.0'}
+                'StartupBoostEnabled' {'88.0'}
+                'TelemetryLevel' {'1.99'}
+                'SearchSuggestEnabled' {if($product -eq 'Edge'){'77.0'}elseif($product -eq 'Firefox'){'68.0'}else{''}}
+                default {if($path -like '*\AIControls\*'){'149.0.2'}elseif($path -like '*\FirefoxSuggest'){'118.0'}else{''}}
+            }
+            if($path -like '*\FirefoxSuggest' -and $name -eq 'OnlineEnabled'){$minimum='146.0'}
+            if($minimum -and $version){
+                if([version]$version -lt [version]$minimum){$state='Unsupported';$note="$product $version is older than $minimum."}
+                else{$state='Supported';$note="$product $version meets the documented minimum; local value only."}
+            }elseif($product -eq 'Office'){$state='Unknown';$note='Office 16 detected; product/license and Cloud Policy precedence must be checked in Office.'}
+            else{$state='Unknown';$note="$product $version detected; confirm acceptance in its policy page."}
+            if($product -eq 'Edge' -and $name -in @('SearchSuggestEnabled','MicrosoftEditorProofingEnabled')){
+                $note+=' Not applied to profiles signed in with a personal Microsoft account.'
+                if($state -eq 'Supported'){$state='Conditional'}
+            }
+            if($product -eq 'Firefox' -and $path -like '*\FirefoxSuggest' -and $version){
+                if($name -ne 'OnlineEnabled' -and ([version]$version).Major -eq 115 -and [version]$version -ge [version]'115.3'){
+                    $state='Unknown';$note='FirefoxSuggest supports ESR 115.3+ or release 118+. Confirm the channel, region and policy page.'
+                }elseif($name -eq 'ImproveSuggest' -and [version]$version -ge [version]'146.0'){
+                    $state='Unsupported';$note='Legacy ImproveSuggest was replaced by OnlineEnabled in Firefox 146.'
+                }elseif($state -eq 'Supported'){$state='Conditional';$note+=' Firefox Suggest also depends on region/locale.'}
+            }
+        }
+        return [pscustomobject]@{State=$state;Note=$note}
+    }
+    $minimumBuild=10240;$requiredEdition='';$known=$true
+    switch($name){
+        'AllowTelemetry' {$requiredEdition='Enterprise'}
+        'AllowLinguisticDataCollection' {$minimumBuild=14393;$requiredEdition='Pro'}
+        'AllowCrossDeviceClipboard' {$minimumBuild=17763;$requiredEdition='Pro'}
+        'LetAppsGetDiagnosticInfo' {$minimumBuild=15063;$requiredEdition='Pro'}
+        'AllowCloudSearch' {$minimumBuild=16299;$requiredEdition='Pro'}
+        'DisableWebSearch' {$requiredEdition='Enterprise'}
+        'ConnectedSearchUseWeb' {$minimumBuild=17134;$requiredEdition='Enterprise'}
+        'AllowRecallEnablement' {$minimumBuild=26100;$requiredEdition='Pro'}
+        'DontReportInfectionInformation' {}
+        'DisableSearchBoxSuggestions' {$minimumBuild=19041;$requiredEdition='Pro'}
+        default {$known=$false}
+    }
+    if($known){
+        $enterprise=$Context.Edition -match '^(Enterprise|Education|Server|IoTEnterprise)'
+        $pro=$enterprise -or $Context.Edition -match '^Professional'
+        if($Context.Build -lt $minimumBuild -or ($name -eq 'AllowRecallEnablement' -and $Context.Build -eq 26100 -and $Context.UBR -lt 3915)){
+            $state='Unsupported';$note='Windows build is older than the documented minimum.'
+        }elseif(($requiredEdition -eq 'Enterprise' -and -not $enterprise) -or ($requiredEdition -eq 'Pro' -and -not $pro)){
+            $state='Unsupported';$note="Not documented for Windows $($Context.Edition). Registry value does not prove enforcement."
+        }else{$state='Supported';$note='Windows edition/build meets the documented requirements; local value only.'}
+        if($name -eq 'DisableSearchBoxSuggestions' -and $state -eq 'Supported'){$note='Disables File Explorer query history. Does not prove Bing web search is blocked.'}
+        if($name -eq 'LetAppsGetDiagnosticInfo' -and $state -eq 'Supported' -and $null -ne $Context.PSObject.Properties['DiagnosticExceptions'] -and $Context.DiagnosticExceptions){
+            $state='Conditional';$note='Per-app diagnostic-access exceptions exist and are preserved. Default deny does not override them.'
+        }
+    }
+    [pscustomobject]@{State=$state;Note=$note}
+}
+
+function Get-BBOneDriveRoots {
+    $seen=@{}
+    foreach($item in @(
+        @('User',(Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Microsoft\OneDrive')),
+        @('Machine',(Join-Path ([Environment]::GetFolderPath('ProgramFiles')) 'Microsoft OneDrive')),
+        @('Machine',(Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'Microsoft OneDrive'))
+    )){
+        $root=[IO.Path]::GetFullPath($item[1]).TrimEnd('\')
+        if(-not $seen.ContainsKey($root)){$seen[$root]=$true;[pscustomobject]@{Scope=$item[0];Root=$root}}
+    }
+}
+function Get-BBOneDriveInstallations {
+    $roots=@(Get-BBOneDriveRoots)
+    $found=@(foreach($item in $roots){
+        if([IO.File]::Exists((Join-Path $item.Root 'OneDrive.exe'))){$item}
+    })
+    foreach($scope in @('User','Machine')){
+        if($scope -in @($found|ForEach-Object Scope)){continue}
+        $hive=if($scope -eq 'User'){'HKCU'}else{'HKLM'}
+        $registered=$false
+        foreach($branch in @('SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall','SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall')){
+            foreach($key in @('OneDriveSetup.exe','OneDrive','MicrosoftOneDrive')){
+                $name=Read-BBRegistry "$hive\$branch\$key" 'DisplayName'
+                if($name.Exists -and [string]$name.Value -eq 'Microsoft OneDrive'){$registered=$true}
+            }
+        }
+        if($registered){
+            $matching=@($roots|Where-Object Scope -eq $scope)
+            $item=$matching|Where-Object {@(Get-BBOneDriveSetupCandidates $_.Root).Count -gt 0}|Select-Object -First 1
+            if($null -eq $item){$item=$matching|Select-Object -First 1}
+            if($null -eq $item){throw 'OneDrive registration has no supported installation scope.'}
+            $found+=@($item)
+        }
+    }
+    foreach($item in $found){$item}
+}
+function Get-BBOneDriveBinaryIdentity {
+    param([string]$Path)
+    $signature=Get-AuthenticodeSignature -LiteralPath $Path -ErrorAction Stop
+    $subject=if($null -ne $signature.SignerCertificate){$signature.SignerCertificate.Subject}else{''}
+    [pscustomobject]@{Status=[string]$signature.Status;Subject=$subject;OriginalFilename=[Diagnostics.FileVersionInfo]::GetVersionInfo($Path).OriginalFilename}
+}
+function Assert-BBOneDriveSetup {
+    param([string]$Path,[string]$Root)
+    $rootFull=[IO.Path]::GetFullPath($Root).TrimEnd('\')
+    $full=[IO.Path]::GetFullPath($Path)
+    $allowed=@(Get-BBOneDriveRoots|ForEach-Object {[IO.Path]::GetFullPath($_.Root).TrimEnd('\')})
+    if($rootFull -notin $allowed -or -not $full.StartsWith($rootFull+'\',[StringComparison]::OrdinalIgnoreCase) -or [IO.Path]::GetFileName($full) -ine 'OneDriveSetup.exe' -or -not [IO.File]::Exists($full)){
+        throw 'OneDrive uninstaller is outside a supported installation directory or missing.'
+    }
+    $current=$full
+    while($current.Length -ge $rootFull.Length){
+        if(([IO.File]::GetAttributes($current) -band [IO.FileAttributes]::ReparsePoint) -ne 0){throw 'OneDrive uninstaller path contains a reparse point; automatic removal refused.'}
+        if($current -ieq $rootFull){break}
+        $current=[IO.Path]::GetDirectoryName($current)
+    }
+    $identity=Get-BBOneDriveBinaryIdentity $full
+    if($identity.Status -ne 'Valid' -or $identity.Subject -notmatch '(?:^|,\s*)O=Microsoft Corporation(?:,|$)' -or $identity.OriginalFilename -ine 'OneDriveSetup.exe'){
+        throw 'OneDriveSetup must have a valid Microsoft signature and matching executable identity.'
+    }
+}
+function Get-BBOneDriveSetupCandidates {
+    param([string]$Root)
+    $root=[IO.Path]::GetFullPath($Root).TrimEnd('\')
+    $candidates=@()
+    if([IO.Directory]::Exists($root)){
+        $versions=@(Get-ChildItem -LiteralPath $root -Directory -ErrorAction Stop|Where-Object {$_.Name -match '^\d+\.\d+\.\d+\.\d+$'}|Sort-Object {[version]$_.Name} -Descending)
+        foreach($version in $versions){$candidates+=@(Join-Path $version.FullName 'OneDriveSetup.exe')}
+    }
+    $candidates+=@((Join-Path $root 'Update\OneDriveSetup.exe'),(Join-Path $root 'OneDriveSetup.exe'))
+    foreach($path in $candidates){if([IO.File]::Exists($path)){$path}}
+}
+function Get-BBOneDriveSetup {
+    param($Installation)
+    foreach($path in @(Get-BBOneDriveSetupCandidates $Installation.Root)){
+        Assert-BBOneDriveSetup $path $Installation.Root
+        return $path
+    }
+    throw 'OneDrive is detected but no supported signed uninstaller was found. Use Windows Installed apps; files were not deleted.'
+}
+function Remove-BBOneDrive {
+    $plans=@(foreach($install in @(Get-BBOneDriveInstallations)){
+        $setup=Get-BBOneDriveSetup $install
+        $arguments=@('/uninstall')
+        if($install.Scope -eq 'Machine'){$arguments+=@('/allusers')}
+        [pscustomobject]@{Root=$install.Root;Setup=$setup;Arguments=$arguments}
+    })
+    foreach($plan in $plans){
+        # Keep the verified executable locked against replacement while launching the installer.
+        $stream=[IO.File]::Open($plan.Setup,[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::Read)
+        try{
+            Assert-BBOneDriveSetup $plan.Setup $plan.Root
+            $process=Start-Process -FilePath $plan.Setup -ArgumentList $plan.Arguments -WindowStyle Hidden -Wait -PassThru
+            if($process.ExitCode -notin @(0,3010)){throw "OneDrive uninstall returned exit code $($process.ExitCode)."}
+            if($process.ExitCode -eq 3010){Write-Warning 'OneDrive requested a restart; no restart is performed.'}
+        }finally{$stream.Dispose()}
+    }
+}
 function Read-BBState {
     param($Operation,[object[]]$Packages)
-    if($Operation.Kind -eq 'Registry'){return Read-BBRegistry $Operation.Path $Operation.Name}
+    if($Operation.Kind -eq 'OneDrive'){
+        $installs=@(Get-BBOneDriveInstallations)
+        return [pscustomobject]@{Installed=($installs.Count -gt 0);Scopes=@($installs|ForEach-Object Scope|Sort-Object -Unique)}
+    }
+    if($Operation.Kind -ne 'Appx'){return Read-BBTweakState $Operation}
     $found=@($Packages|Where-Object Name -eq $Operation.Name)
     [pscustomobject]@{Installed=($found.Count -gt 0);Versions=@($found|ForEach-Object Version|Select-Object -Unique)}
 }
 function Get-BBDesiredState {
-    param($Operation)
-    if($Operation.Kind -eq 'Registry'){return [pscustomobject]@{Exists=$true;Type='DWord';Value=0}}
+    param($Operation,$Current=$null)
+    if($Operation.Kind -eq 'OneDrive'){return [pscustomobject]@{Installed=$false;Scopes=@()}}
+    if($Operation.Kind -eq 'Registry'){
+        if($null -ne $Operation.PSObject.Properties['Remove'] -and $Operation.Remove){return [pscustomobject]@{Exists=$false}}
+        $type=if($null -ne $Operation.PSObject.Properties['Type']){$Operation.Type}else{'DWord'}
+        $value=if($null -ne $Operation.PSObject.Properties['Value']){$Operation.Value}else{0}
+        return [pscustomobject]@{Exists=$true;Type=$type;Value=$value}
+    }
+    if($Operation.Kind -in @('Service','Task')){
+        if(-not $Current.Exists){return [pscustomobject]@{Exists=$false}}
+        if($Operation.Kind -eq 'Task'){return [pscustomobject]@{Exists=$true;Enabled=$false}}
+        return [pscustomobject]@{Exists=$true;Start=4;Running=$false;DelayedExists=$Current.DelayedExists;Delayed=$Current.Delayed}
+    }
     [pscustomobject]@{Installed=$false;Versions=@()}
 }
 function Test-BBStateEqual {
     param($Operation,$Left,$Right)
+    if($Operation.Kind -eq 'OneDrive'){
+        if($Left.Installed -ne $Right.Installed){return $false}
+        if(-not $Left.Installed){return $true}
+        return (@($Left.Scopes|Sort-Object) -join ',') -ceq (@($Right.Scopes|Sort-Object) -join ',')
+    }
     if($Operation.Kind -eq 'Appx'){return $Left.Installed -eq $Right.Installed}
     if($Left.Exists -ne $Right.Exists){return $false}
     if(-not $Left.Exists){return $true}
+    if($Operation.Kind -eq 'Task'){return $Left.Enabled -eq $Right.Enabled}
+    if($Operation.Kind -eq 'Service'){return $Left.Start -eq $Right.Start -and $Left.Running -eq $Right.Running -and $Left.DelayedExists -eq $Right.DelayedExists -and (-not $Left.DelayedExists -or $Left.Delayed -eq $Right.Delayed)}
     return $Left.Type -eq $Right.Type -and (ConvertTo-Json -InputObject $Left.Value -Compress) -ceq (ConvertTo-Json -InputObject $Right.Value -Compress)
 }
 function Test-BBSavedState {
     param($Operation,$State)
     if($null -eq $State){throw 'Missing saved state.'}
+    if($Operation.Kind -eq 'OneDrive'){
+        if($State.Installed -isnot [bool] -or $null -eq $State.PSObject.Properties['Scopes']){throw 'Invalid saved OneDrive state.'}
+        $scopes=@($State.Scopes)
+        if(@($scopes|Where-Object {$_ -notin @('User','Machine')}).Count -or @($scopes|Select-Object -Unique).Count -ne $scopes.Count -or ($State.Installed -and $scopes.Count -eq 0) -or (-not $State.Installed -and $scopes.Count -ne 0)){throw 'Invalid saved OneDrive installation scopes.'}
+        return
+    }
     if($Operation.Kind -eq 'Appx'){
         if($State.Installed -isnot [bool]){throw 'Invalid saved app state.'}
         return
     }
     if($State.Exists -isnot [bool]){throw 'Invalid saved preference.'}
     if(-not $State.Exists){return}
+    if($Operation.Kind -eq 'Task'){if($State.Enabled -isnot [bool]){throw 'Invalid saved task state.'};return}
+    if($Operation.Kind -eq 'Service'){
+        if($State.Start -notin @(2,3,4) -or $State.Running -isnot [bool] -or $State.DelayedExists -isnot [bool] -or $State.Delayed -notin @(0,1)){throw 'Invalid saved service state.'}
+        return
+    }
     if($State.Type -notin @('DWord','QWord','String','ExpandString','MultiString','Binary','None') -or $null -eq $State.PSObject.Properties['Value']){throw 'Invalid saved registry type/value.'}
     switch($State.Type){
         'DWord' {$null=[int]$State.Value}
@@ -192,10 +653,22 @@ function Read-BBBackup {
 }
 function New-BBBackup {
     param([string]$UserSid,[string]$MachineId)
-    [pscustomobject]@{Schema=1;Project='BloatBEGONE';Version='1.0.2';CreatedUtc=[DateTime]::UtcNow.ToString('o');UserSid=$UserSid;MachineId=$MachineId;Entries=@()}
+    [pscustomobject]@{Schema=1;Project='BloatBEGONE';Version='1.1.0';CreatedUtc=[DateTime]::UtcNow.ToString('o');UserSid=$UserSid;MachineId=$MachineId;Entries=@()}
+}
+function Write-BBState {
+    param($Operation,$State)
+    if($Operation.Kind -eq 'OneDrive'){
+        if($State.Installed){throw 'Reinstall OneDrive manually from Microsoft.'}
+        Remove-BBOneDrive
+        return
+    }
+    if($Operation.Kind -eq 'Appx'){
+        if($State.Installed){throw 'Manual Store reinstall is required.'}
+        Remove-BBPackage $Operation.Name
+    }else{Write-BBTweakState $Operation $State}
 }
 function Invoke-BBEngine {
-    param([object[]]$Operations,[ValidateSet('Apply','Audit','Restore')][string]$Mode,[string]$StatePath,[string]$UserSid,[string]$MachineId,[switch]$Preview)
+    param([object[]]$Operations,[ValidateSet('Apply','Audit','Restore')][string]$Mode,[string]$StatePath,[string]$UserSid,[string]$MachineId,[switch]$Preview,$Context=$null)
     $backup=$null
     if($Mode -ne 'Audit'){
         $backup=Read-BBBackup $StatePath $UserSid $MachineId
@@ -208,22 +681,27 @@ function Invoke-BBEngine {
         $status='Error';$detail='';$current=$null
         try{
             $current=Read-BBState $op $packages
-            $desired=Get-BBDesiredState $op
+            $desired=Get-BBDesiredState $op $current
             $entry=if($null -ne $backup){@($backup.Entries|Where-Object Id -eq $op.Id)|Select-Object -First 1}else{$null}
             if($Mode -eq 'Restore'){
                 $desired=$entry.Before
                 if(Test-BBStateEqual $op $current $desired){$status='AlreadyRestored'}
-                elseif($op.Kind -eq 'Appx'){
-                    if($desired.Installed){$status='ReinstallRequired';$detail='Reinstall from Microsoft Store: https://apps.microsoft.com/search?query='+[Uri]::EscapeDataString($op.Name)+'. Snapshot contains no app data.'}
+                elseif($op.Kind -in @('Appx','OneDrive')){
+                    if($desired.Installed){
+                        $status='ReinstallRequired'
+                        $detail=if($op.Kind -eq 'OneDrive'){'Reinstall the sync client from https://www.microsoft.com/microsoft-365/onedrive/download in the original User/Machine scope. Snapshot contains no files or sync data.'}else{'Reinstall from Microsoft Store: https://apps.microsoft.com/search?query='+[Uri]::EscapeDataString($op.Name)+'. Snapshot contains no app data.'}
+                    }
                     else{$status='Conflict';$detail='App was installed after backup; it is preserved.'}
                 }
                 elseif($null -ne $entry.After -and -not (Test-BBStateEqual $op $current $entry.After)){$status='Conflict';$detail='Preference changed after this snapshot; preserved.'}
                 elseif($null -eq $entry.After){$status='Conflict';$detail='No recorded result of Apply for this preference; current value is preserved.'}
                 elseif($Preview){$status='WouldRestore'}
-                else{Write-BBRegistry $op.Path $op.Name $desired;$actual=Read-BBRegistry $op.Path $op.Name;if(-not (Test-BBStateEqual $op $actual $desired)){throw 'Verification after restore failed.'};$status='Restored'}
-            } elseif(Test-BBStateEqual $op $current $desired){$status=if($op.Kind -eq 'Appx'){'AlreadyAbsent'}else{'AlreadySet'}}
+                else{Write-BBState $op $desired;$actual=Read-BBState $op $packages;if(-not (Test-BBStateEqual $op $actual $desired)){throw 'Verification after restore failed.'};$status='Restored'}
+            } elseif($op.Kind -in @('Service','Task') -and -not $current.Exists){$status='AlreadyAbsent'}
+            elseif($null -ne $Context -and $op.Kind -eq 'Registry' -and (Get-BBSupport $op $Context).State -in @('Unsupported','NotInstalled')){$status=(Get-BBSupport $op $Context).State;$detail=(Get-BBSupport $op $Context).Note}
+            elseif(Test-BBStateEqual $op $current $desired){$status=if($op.Kind -in @('Appx','OneDrive')){'AlreadyAbsent'}else{'AlreadySet'}}
             elseif($op.Kind -eq 'Appx' -and @($packages|Where-Object {$_.Name -eq $op.Name -and (Test-BBPackageProtected $_)}).Count -gt 0){$status='Protected';$detail='Non-removable, framework, unsigned package or dependency; skipped.'}
-            elseif($Mode -eq 'Audit'){$status=if($op.Kind -eq 'Appx'){'Installed'}else{'NotSet'}}
+            elseif($Mode -eq 'Audit'){$status=if($op.Kind -in @('Appx','OneDrive')){'Installed'}else{'NotSet'};if($op.Kind -eq 'OneDrive'){$detail='Installation scope: '+($current.Scopes -join ', ')+'. Machine removal affects all accounts.'}}
             elseif($Preview){$status='WouldChange'}
             else{
                 if($null -eq $entry){
@@ -233,10 +711,10 @@ function Invoke-BBEngine {
                 }
                 Save-BBBackup $backup $StatePath
                 try{
-                    if($op.Kind -eq 'Appx'){Remove-BBPackage $op.Name;$packages=@(Get-BBPackages)}else{Write-BBRegistry $op.Path $op.Name $desired}
+                    if($op.Kind -eq 'Appx'){Remove-BBPackage $op.Name;$packages=@(Get-BBPackages)}else{Write-BBState $op $desired}
                     $actual=Read-BBState $op $packages
                     if(-not (Test-BBStateEqual $op $actual $desired)){throw 'Verification after change failed.'}
-                    $status=if($op.Kind -eq 'Appx'){'Removed'}else{'Changed'}
+                    $status=if($op.Kind -in @('Appx','OneDrive')){'Removed'}else{'Changed'}
                 }finally{
                     try{if($op.Kind -eq 'Appx'){$packages=@(Get-BBPackages)};$entry.After=Read-BBState $op $packages}catch{$entry.After=$null}
                     Save-BBBackup $backup $StatePath
@@ -288,7 +766,7 @@ function Invoke-BloatBEGONE {
         }
         if($Mode -eq 'Audit'){$ops=@(Get-BBCatalog)}
         if($Mode -ne 'Audit' -and -not $preview -and -not $PSCmdlet.ShouldProcess($Mode,'Process selected Windows apps/preferences')){return 0}
-        $results=@(Invoke-BBEngine -Operations $ops -Mode $Mode -StatePath $StatePath -UserSid $identity.UserSid -MachineId $identity.MachineId -Preview:$preview)
+        $results=@(Invoke-BBEngine -Operations $ops -Mode $Mode -StatePath $StatePath -UserSid $identity.UserSid -MachineId $identity.MachineId -Preview:$preview -Context (Get-BBHostContext))
         foreach($group in @('Normal','Advanced')){
             Write-Host "`n[$($group.ToUpperInvariant())]" -ForegroundColor White
             $results|Where-Object Group -eq $group|Format-Table App,Status -AutoSize -Wrap|Out-Host
@@ -314,14 +792,16 @@ function Read-BBChoice {
     $answer=Read-Host '[y/n]';if($answer -eq 'y'){return 'Enter'};return 'Backspace'
 }
 function Select-BBAdvanced {
-    $installed=@(Get-BBPackages)
-    $installedNames=@($installed|ForEach-Object Name)
+    $installedNames=@(Get-BBPackages|ForEach-Object Name)
     $selected=@()
-    foreach($app in @(Get-BBCatalog|Where-Object {$_.Group -eq 'Advanced' -and $_.Name -in $installedNames})){
-        Write-Host "`nRemove $($app.Label)? [ENTER yes / BACKSPACE no / ESC cancel]"
+    foreach($feature in @(Get-BBAdvancedFeatures)){
+        if($feature.Kind -eq 'Appx' -and $feature.Name -notin $installedNames){continue}
+        if($feature.Kind -eq 'OneDrive' -and @(Get-BBOneDriveInstallations).Count -eq 0){continue}
+        Write-Host "`n$($feature.Title)? [ENTER yes / BACKSPACE no / ESC cancel]"
+        Write-Host $feature.Consequence -ForegroundColor DarkGray
         do{$key=Read-BBChoice}while($key -notin @('Enter','Backspace','Escape'))
         if($key -eq 'Escape'){return $null}
-        if($key -eq 'Enter'){$selected+=@($app.Id)}
+        if($key -eq 'Enter'){$selected+=@($feature.Id)}
     }
     return [pscustomobject]@{AdvancedOptions=($selected -join ',')}
 }
@@ -363,8 +843,8 @@ function Start-BBMenu {
                     if($profile -eq '2'){$selection=Select-BBAdvanced;if($null -eq $selection){continue};$advanced=$selection.AdvancedOptions}
                     $present=@(Get-BBPackages)
                     $presentNames=@($present|ForEach-Object Name)
-                    $selected=@(Get-BBSelection $advanced|Where-Object {$_.Kind -eq 'Appx' -and $_.Name -in $presentNames})
-                    Write-Host "`nApps selected for this account:"
+                    $selected=@(Get-BBSelection $advanced|Where-Object {($_.Kind -eq 'Appx' -and $_.Name -in $presentNames) -or ($_.Group -eq 'Advanced' -and $_.Kind -ne 'Appx')})
+                    Write-Host "`nSelected apps and optional system changes:"
                     $selected|Format-Table Label,Group -AutoSize|Out-Host
                     Write-Host 'Also applies 4 advertising preferences. App data is NOT backed up.'
                     if((Read-Host 'Type REMOVE to start') -cne 'REMOVE'){continue}
