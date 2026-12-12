@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1 (2026-12-12)
+
+- Replaced the startup eye with Predator v2: 160 frames, 3.2 seconds, a compact console layout and refreshed README GIF.
+
 ## 1.1.0 (2026-12-12)
 
 - Added optional OneDrive sync-client uninstall for user and machine installations, signed setup validation, presence verification and manual reinstall guidance. Sync folders are preserved.

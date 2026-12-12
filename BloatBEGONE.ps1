@@ -653,7 +653,7 @@ function Read-BBBackup {
 }
 function New-BBBackup {
     param([string]$UserSid,[string]$MachineId)
-    [pscustomobject]@{Schema=1;Project='BloatBEGONE';Version='1.1.0';CreatedUtc=[DateTime]::UtcNow.ToString('o');UserSid=$UserSid;MachineId=$MachineId;Entries=@()}
+    [pscustomobject]@{Schema=1;Project='BloatBEGONE';Version='1.1.1';CreatedUtc=[DateTime]::UtcNow.ToString('o');UserSid=$UserSid;MachineId=$MachineId;Entries=@()}
 }
 function Write-BBState {
     param($Operation,$State)
@@ -1023,75 +1023,117 @@ function Test-BBCanAnimate {
 }
 
 
+function Get-BBEyeEase {
+    param([double]$Value)
+    $t=[math]::Max(0.0,[math]::Min(1.0,$Value))
+    $t*$t*$t*($t*(6*$t-15)+10)
+}
+
 function Get-BBEyeFrame {
-    param([double]$Open=1,[double]$PupilX=0,[double]$PupilY=0)
+    param([double]$Open=1,[double]$PupilX=0,[double]$PupilY=0,[double]$Focus=0,[ValidateSet(73,121)][int]$Columns=121)
+    $height=if($Columns -eq 121){37}else{23}
+    $stepX=120.0/($Columns-1)
+    $stepY=36.0/($height-1)
     $texture=' .,:;iloxdkO0KXNWMB@'
-    $lines=for($y=0;$y -lt 23;$y++){
-        $row=New-Object char[] 73
-        for($x=0;$x -lt 73;$x++){
+    $lines=for($y=0;$y -lt $height;$y++){
+        $gy=$y*$stepY
+        $row=New-Object char[] $Columns
+        for($x=0;$x -lt $Columns;$x++){
             $row[$x]=' '
-            $nx=($x-36)/35.0
+            $gx=$x*$stepX
+            $nx=($gx-60)/56.0
             if([math]::Abs($nx) -ge 1){continue}
-            if($Open -lt 0.02){
-                if($y -eq (11+[int][math]::Round(1.3*$nx*$nx))){$row[$x]=if([math]::Abs($nx) -lt 0.65){':'}else{'.'}}
+            $shape=[math]::Pow(1-$nx*$nx,0.83)
+            $center=18-3.1*$nx
+            if($Open -lt 0.012){
+                if([math]::Abs($gy-($center+1.4*$nx*$nx)) -lt (0.42*$stepY)){$row[$x]=if([math]::Abs($nx) -lt 0.83){':'}else{'.'}}
                 continue
             }
-            $shape=[math]::Pow(1-$nx*$nx,0.72)
-            $tilt=0.45*$nx
-            $upper=11+$tilt-7.2*$shape*$Open
-            $lower=11+$tilt+5.2*$shape*$Open
-            $upperEdge=[math]::Abs($y-$upper)
-            $lowerEdge=[math]::Abs($y-$lower)
-            if($upperEdge -lt 0.58){$row[$x]=if($upperEdge -lt 0.24){'x'}else{'c'};continue}
-            if($lowerEdge -lt 0.5){$row[$x]=if($lowerEdge -lt 0.2){';'}else{'.'};continue}
-            if($y -lt $upper){
-                $fold=$upper-1.3-0.6*$shape*$Open
-                if($Open -gt 0.2 -and [math]::Abs($y-$fold) -lt 0.28 -and [math]::Abs($nx) -lt 0.91){$row[$x]='.'}
-                if($Open -gt 0.4 -and $x%7 -eq 0 -and $upper-$y -lt 1.3){$row[$x]=':'}
+            $upper=$center-(8.4+0.07*$PupilX)*$shape*$Open
+            $lower=$center+7.0*$shape*$Open
+            $ue=[math]::Abs($gy-$upper);$le=[math]::Abs($gy-$lower)
+            if($ue -lt (0.62*$stepY)){$row[$x]=if($ue -lt (0.22*$stepY)){'x'}else{'c'};continue}
+            if($le -lt (0.44*$stepY)){$row[$x]=if($le -lt (0.17*$stepY)){';'}else{'.'};continue}
+            if($gy -lt $upper){
+                $fold=$upper-(1.4+1.45*$shape)*$Open
+                $brow=$upper-(3.5+0.7*$shape)*$Open
+                if($Open -gt 0.2 -and [math]::Abs($gy-$fold) -lt 0.26 -and [math]::Abs($nx) -lt 0.93){$row[$x]=':'}
+                elseif($Open -gt 0.5 -and [math]::Abs($gy-$brow) -lt 0.2 -and [math]::Abs($nx) -lt 0.78){$row[$x]='.'}
+                elseif($Open -gt 0.4 -and ($x+3*$y)%19 -eq 0 -and $upper-$gy -lt 1.6 -and [math]::Abs($nx) -gt 0.6){$row[$x]=';'}
                 continue
             }
-            if($y -gt $lower){
-                if($Open -gt 0.3 -and [math]::Abs($y-($lower+1.5*$shape)) -lt 0.2){$row[$x]='.'}
+            if($gy -gt $lower){
+                if($Open -gt 0.35 -and [math]::Abs($gy-($lower+1.9*$shape)) -lt (0.24*$stepY)){$row[$x]='.'}
                 continue
             }
-            $ix=($x-36-$PupilX)/12.8
-            $iy=($y-11-$PupilY)/6.4
+            $ix=($gx-60-$PupilX)/22.5
+            $iy=($gy-18-$PupilY)/10.7
             $radius=[math]::Sqrt($ix*$ix+$iy*$iy)
-            $highlight=(($ix+0.25)*($ix+0.25)/0.014+(($iy+0.34)*($iy+0.34))/0.009) -lt 1
-            if($highlight){$row[$x]='W';continue}
-            if($radius -lt 0.31){continue}
-            if($radius -lt 1.03){
+            if($radius -lt 1.025){
                 $angle=[math]::Atan2($iy,$ix)
-                $fiber=[math]::Abs([math]::Sin(39*$angle+11*$radius+1.7*[math]::Sin(13*$angle)))
-                $ring=0.5+0.5*[math]::Cos(44*$radius)
-                $shade=7+[int](7*$fiber)+[int](2*$ring)
-                if($radius -gt 0.91){$shade=4+[int](4*$fiber)}
-                if($radius -lt 0.43){$shade+=1}
-                $row[$x]=$texture[[math]::Min($texture.Length-1,$shade)]
+                $slit=0.15-0.037*$Focus
+                $insidePupil=($ix*$ix/($slit*$slit)+$iy*$iy/0.61 -lt 1)
+                if(-not $insidePupil){
+                    # Lower-frequency fibers stay coherent as the iris moves across the character grid.
+                    $fiber=0.5+0.5*[math]::Sin(31*$angle+7.5*$radius+1.8*[math]::Sin(11*$angle))
+                    $fine=0.5+0.5*[math]::Sin(53*$angle+4*$radius)
+                    $ring=0.5+0.5*[math]::Sin(24*$radius+0.9*[math]::Sin(7*$angle))
+                    $shade=6+[int](7*$fiber)+[int](2*$fine)+[int](2*$ring)
+                    if($radius -gt 0.92){$shade=3+[int](6*$fiber)}
+                    $slitEdge=[math]::Abs($ix)-$slit*[math]::Sqrt([math]::Max(0.0,1-$iy*$iy/0.61))
+                    if($slitEdge -gt 0 -and $slitEdge -lt 0.06 -and [math]::Abs($iy) -lt 0.76){$shade+=2}
+                    if($gy-$upper -lt 1.9){$shade=[math]::Max(3,$shade-3)}
+                    $row[$x]=$texture[[math]::Min($texture.Length-1,$shade)]
+                }
+                $highlight=(($ix+0.29)*($ix+0.29)/0.014+($iy+0.34)*($iy+0.34)/0.009 -lt 1)
+                $glint=(($ix-0.34)*($ix-0.34)/0.004+($iy-0.18)*($iy-0.18)/0.002 -lt 1)
+                if($highlight){$row[$x]='W'}
+                elseif($glint){$row[$x]='o'}
+                elseif($radius -gt 0.66 -and $radius -lt 0.73 -and $iy -lt -0.36 -and $ix -lt -0.08 -and $ix -gt -0.52){$row[$x]='x'}
             }else{
-                $edgeShade=[math]::Min($y-$upper,$lower-$y)
-                if($edgeShade -lt 1.1){$row[$x]=':'}
-                elseif((($x+3*$y)%9) -eq 0 -or [math]::Abs([math]::Sin($x*0.21+$y*0.8)) -lt 0.08){$row[$x]='.'}
+                $edge=[math]::Min($gy-$upper,$lower-$gy)
+                if($edge -lt 0.95){$row[$x]=':'}
+                elseif([math]::Abs([math]::Sin(0.13*$gx+0.7*$gy)) -lt 0.04 -and [math]::Abs($nx) -gt 0.5){$row[$x]='.'}
+                elseif(($x+5*$y)%19 -eq 0){$row[$x]='.'}
+                if([math]::Abs($nx) -gt 0.9 -and $edge -lt 1.8){$row[$x]=';'}
             }
         }
         -join $row
     }
-    return $lines -join "`n"
+    $lines -join "`n"
 }
 
 
+function Get-BBIntroLayout {
+    param([int]$Columns,[int]$Rows)
+    if($Columns -ge 125 -and $Rows -ge 40){return [pscustomobject]@{Width=121;Height=37}}
+    if($Columns -ge 77 -and $Rows -ge 25){return [pscustomobject]@{Width=73;Height=23}}
+    return $null
+}
+
 function Get-BBIntroFrames {
-    for($i=0;$i -lt 18;$i++){
-        $open=0.5-0.5*[math]::Cos([math]::PI*$i/17)
-        [pscustomobject]@{Text=(Get-BBEyeFrame -Open $open);DurationMs=30}
-    }
-    for($i=0;$i -lt 36;$i++){
-        $phase=2*[math]::PI*(0.5-0.5*[math]::Cos([math]::PI*$i/35))
-        [pscustomobject]@{Text=(Get-BBEyeFrame -PupilX (6.5*[math]::Sin($phase)) -PupilY (1.5*([math]::Cos($phase)-1)));DurationMs=30}
-    }
-    for($i=0;$i -lt 18;$i++){
-        $open=0.5+0.5*[math]::Cos([math]::PI*$i/17)
-        [pscustomobject]@{Text=(Get-BBEyeFrame -Open $open);DurationMs=30}
+    param([ValidateSet(73,121)][int]$Columns=121)
+    $points=@(
+        @(0.0,0.0,0.0),@(0.08,0.0,0.0),@(0.28,10.5,-1.0),@(0.36,10.5,-1.0),
+        @(0.52,0.0,-2.7),@(0.68,-10.0,-0.5),@(0.75,-10.0,-0.5),@(0.94,0.0,0.0),@(1.0,0.0,0.0)
+    )
+    for($i=0;$i -lt 160;$i++){
+        if($i -lt 32){$open=Get-BBEyeEase ($i/31.0);$phase=0}
+        elseif($i -lt 128){$open=1;$phase=($i-32)/95.0}
+        else{$open=1-(Get-BBEyeEase (($i-128)/31.0));$phase=1}
+        $px=0.0;$py=0.0
+        for($j=1;$j -lt $points.Count;$j++){
+            if($phase -le $points[$j][0]){
+                $a=$points[$j-1];$b=$points[$j]
+                $t=Get-BBEyeEase (($phase-$a[0])/($b[0]-$a[0]))
+                $px=$a[1]+($b[1]-$a[1])*$t
+                $py=$a[2]+($b[2]-$a[2])*$t
+                break
+            }
+        }
+        $focus=Get-BBEyeEase (($phase-0.78)/0.18)
+        $open*=1-0.13*$focus
+        [pscustomobject]@{Text=(Get-BBEyeFrame -Open $open -PupilX $px -PupilY $py -Focus $focus -Columns $Columns);DurationMs=20}
     }
 }
 
@@ -1099,33 +1141,28 @@ function Get-BBIntroFrames {
 function Show-BBIntro {
     param([switch]$NoAnimation)
     if(-not (Test-BBCanAnimate -NoAnimation:$NoAnimation)){return}
-    $frames=@(Get-BBIntroFrames)
-    $visible=[Console]::CursorVisible
-    $color=[Console]::ForegroundColor
+    $visible=$null;$color=$null
     try{
-        [Console]::Clear()
-        [Console]::CursorVisible=$false
-        [Console]::ForegroundColor=[ConsoleColor]::Gray
-        $left=[math]::Max(0,[int](([Console]::WindowWidth-73)/2))
-        $top=[math]::Max(0,[int](([Console]::WindowHeight-23)/2))
-        $clock=[Diagnostics.Stopwatch]::StartNew()
-        $deadline=0
+        $layout=Get-BBIntroLayout -Columns ([Console]::WindowWidth) -Rows ([Console]::WindowHeight)
+        if($null -eq $layout){return}
+        $frames=@(Get-BBIntroFrames -Columns $layout.Width)
+        $visible=[Console]::CursorVisible;$color=[Console]::ForegroundColor
+        [Console]::Clear();[Console]::CursorVisible=$false;[Console]::ForegroundColor=[ConsoleColor]::Gray
+        $left=[math]::Max(0,[int](([Console]::WindowWidth-$layout.Width)/2))
+        $top=[math]::Max(0,[int](([Console]::WindowHeight-$layout.Height)/2))
+        $clock=[Diagnostics.Stopwatch]::StartNew();$deadline=0
         foreach($frame in $frames){
             if([Console]::KeyAvailable){$null=[Console]::ReadKey($true);break}
             $lines=$frame.Text.Split("`n")
-            for($y=0;$y -lt $lines.Count;$y++){
-                [Console]::SetCursorPosition($left,$top+$y)
-                [Console]::Write($lines[$y])
-            }
-            $deadline+=$frame.DurationMs
-            $remaining=$deadline-$clock.ElapsedMilliseconds
+            for($y=0;$y -lt $lines.Count;$y++){[Console]::SetCursorPosition($left,$top+$y);[Console]::Write($lines[$y])}
+            $deadline+=$frame.DurationMs;$remaining=$deadline-$clock.ElapsedMilliseconds
             if($remaining -gt 0){[Threading.Thread]::Sleep([int]$remaining)}
         }
     }catch{
-        # Resizing or closing a terminal must not interrupt the script.
+        # A terminal resize or closed output handle must not block the menu.
     }finally{
-        [Console]::ForegroundColor=$color
-        [Console]::CursorVisible=$visible
+        if($null -ne $color){try{[Console]::ForegroundColor=$color}catch{}}
+        if($null -ne $visible){try{[Console]::CursorVisible=$visible}catch{}}
     }
 }
 
